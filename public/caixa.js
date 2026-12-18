@@ -36,14 +36,16 @@ function login(newUser){
  $('#app').innerHTML='<section class="login">'+brand+card(newUser?'Primeira configuração':'Acessar o caixa','<p class="lead muted">Treinamento local · Use somente dados fictícios.</p><div id="error" role="alert"></div>'+
  (newUser?form('configurar',fld('a','Senha de Matheus','password')+fld('b','Senha da proprietária','password')+'<small>Use senhas de teste diferentes, com 8 ou mais caracteres.</small>','Salvar perfis'):form('entrar','<label>Perfil<select name="nome"><option>Matheus</option><option>Proprietária</option></select></label>'+fld('senha','Senha','password'),'Entrar')))+'</section>'
 }
-async function load(next=0,id){
+async function load(next=0,id,destino=lugar){
  state=await api('estado');t=state.turnos.find(x=>!x.fechado)
  current=state.turnos.find(x=>x.id===id)||t
  if(next===3||next===4)detail=await api('detalhe',{id:current.id})
+ if(next===0&&state.nome==='Matheus'&&t&&fila?.turno!==t.id)fila=await api('fila').catch(()=>null)
  if(next===5||next===6){
-  fila=await api('fila')
-  if(!t||fila?.turno!==t.id)throw Error('Turno alterado. Volte ao caixa.')
-  if(next===5)retomar()
+  const nova=await api('fila')
+  if(!t||nova?.turno!==t.id)throw Error('Turno alterado. Volte ao caixa.')
+  fila=nova
+  if(next===5){lugar=destino;retomar()}
   pagando=null
  }
  view=next;render()
@@ -71,7 +73,7 @@ function render(){
  let x=current
  body='<div class="duo">'+card('Turno '+x.id,'<small>'+data(x.aberto)+' → '+(x.fechado?data(x.fechado):'em aberto')+'</small>'+row('Fundo inicial',br(x.fundo))+(x.anterior!==null?row('Diferença inicial',br(x.fundo-x.anterior)):'')+row('Vendas',br(x.vendas))+row('Reforços',br(x.entradas))+row('Sangrias',br(x.saidas))+row('Esperado',br(x.saldo))+(x.fechado?row('Contado',br(x.contado))+row('Diferença final',br(x.contado-x.esperado))+row('Retirado no fechamento',br(x.contado-x.remanescente))+row('Fundo deixado',br(x.remanescente)):'')+esc(x.motivo)+(x.conferido?row('Conferido em '+data(x.conferido),esc(x.parecer)):(!manager&&x.fechado?form('conferir',fld('motivo','Parecer da proprietária'),'Registrar conferência'):''))+btn('print','Imprimir relatório','full'))+card('Movimentos',detail.map(m=>row('#'+m.id+' · '+m.tipo+' · '+br(m.valor)+'<small>'+esc(m.descricao)+' · '+data(m.hora)+'</small>',m.itens?btn('via'+m.id,'Ver via','mini'):'')).join('')||'<p class="lead">Sem movimentos.</p>')+'</div>'
  }
- $('#app').innerHTML='<div class="shell"><aside>'+brand+'<nav>'+(manager?btn('inicio',icon(4)+' Caixa',view===0?'on':'')+(t?btn('atender',icon(1)+' Atender',view===5?'on':'')+btn('fila',icon(2)+' Pedidos',view===6?'on':'')+btn('mov',icon(1)+' Movimentos',view===2?'on':''):''):'')+btn('historico',icon(0)+' Histórico',view===1?'on':'')+(instalado&&manager?btn('sistema',icon(12)+' Sistema'):'')+btn('sair',icon(6)+' Sair')+'</nav></aside><main><header><span class="pill warm">TREINAMENTO · 0.2.2</span>'+(nativa?btn('tela','Tela cheia · F11','mini'):'')+'<b>'+state.nome+'</b></header><section><h1>'+['Caixa de balcão','Histórico','Controle da gaveta','Relatório','Venda registrada','Multiatendimento','Pedidos e produção','Sistema'][view]+'</h1><small>Base de treinamento · sem valor fiscal</small><div id="error" role="alert"></div><div id="flash">'+esc(flash)+'</div>'+body+'</section></main></div>'
+ $('#app').innerHTML='<div class="shell"><aside>'+brand+'<nav>'+(manager?btn('inicio',icon(4)+' Caixa',view===0?'on':'')+(t?menuAtendimentos()+btn('fila',icon(2)+' Pedidos',view===6?'on':'')+btn('mov',icon(1)+' Movimentos',view===2?'on':''):''):'')+btn('historico',icon(0)+' Histórico',view===1?'on':'')+(instalado&&manager?btn('sistema',icon(12)+' Sistema'):'')+btn('sair',icon(6)+' Sair')+'</nav></aside><main><header><span class="pill warm">TREINAMENTO · 0.2.2</span>'+(nativa?btn('tela','Tela cheia · F11','mini'):'')+'<b>'+state.nome+'</b></header><section><h1>'+['Caixa de balcão','Histórico','Controle da gaveta','Relatório','Venda registrada',tituloAtendimento(lugar),'Pedidos e produção','Sistema'][view]+'</h1><small>Base de treinamento · sem valor fiscal</small><div id="error" role="alert"></div><div id="flash">'+esc(flash)+'</div>'+body+'</section></main></div>'
  flash=''
 }
 async function guard(f){
@@ -85,11 +87,11 @@ document.addEventListener('input',e=>{
 document.addEventListener('click',e=>{
  const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return
  return guard(async()=>{
- if(/^(slot|guardar|descartar|buscar|end|add|sub|enviar|pronto|pagar)/.test(a))return acaoPedido(a)
+ if(/^(guardar|descartar|buscar|end|add|sub|enviar|pronto|pagar)/.test(a))return acaoPedido(a)
  if(view===5)await guardar()
- if(a==='atender'||a==='fila'){
+ if(a.startsWith('slot')||a==='fila'){
   if(Object.values(items).some(Boolean))throw Error('Conclua ou limpe a venda rápida antes de trocar de tela.')
-  return load(a==='fila'?6:5)
+  return a==='fila'?load(6):load(5,null,Number(a.slice(4)))
  }
  if(a==='tela')return api('tela')
  if(a==='sistema')return load(7)

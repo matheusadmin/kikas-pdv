@@ -157,14 +157,14 @@ input,select{color:#f3f7ff;background:#0c1525;border-color:#394c65}
 form{display:grid;gap:10px}form label{margin:4px 0}.card{overflow-wrap:anywhere}.login{margin:8vh auto}.qty{font-size:18px}.note{background:#31271c;color:#ffcf8c;padding:12px;border-radius:8px;margin:10px 0}#error:empty{display:none}#error{color:#ffe7cc;background:#602916;border:1px solid #a04c22;padding:12px;border-radius:8px;margin:10px 0}#flash{color:#91f7cf;margin:10px 0}.on{color:white}nav button:last-child{margin-top:0!important}nav{gap:8px}aside .brand{margin-bottom:10px}button:disabled{cursor:not-allowed}button{font-weight:600}h3{margin-top:4px}input{font-size:17px}.paper{max-width:560px;margin:18px auto}.paper small{display:block}.money{white-space:nowrap}.line .row{gap:5px}#due{font-size:20px;color:#8bcaff}.card .tile{min-height:128px}
 @media(max-width:800px){nav{grid-template-columns:repeat(3,1fr)}.login{margin:22px auto}.shell aside .brand{display:none}.login .brand{display:flex}}@media print{body,.paper,.card{color:black!important;background:white!important;box-shadow:none}aside,button,header,#flash,.step{display:none!important}.shell{display:block}small,.money{color:black!important}}
  
-.kslots,.kproducts,.kfields{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
+.kproducts,.kfields{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
 .kfields{grid-template-columns:1fr auto;align-items:end;margin:0}
 .kproducts{grid-template-columns:repeat(2,minmax(0,1fr))}
-.kslots button,.kproducts button{display:grid;text-align:left;justify-content:stretch;overflow-wrap:anywhere;padding:10px 14px;gap:4px}
-.kslots .primary small{color:#fff}
+.kproducts button{display:grid;text-align:left;justify-content:stretch;overflow-wrap:anywhere;padding:10px 14px;gap:4px}
+
 #cad{display:grid;gap:8px}#cad label{margin:0}#cad input,#cad select{min-height:38px;padding:8px}
 .kbuttons button{white-space:normal} .duo>div{min-width:0}
-@media(max-width:800px){.kslots button{font-size:12px;padding:6px}nav{display:grid!important;grid-template-columns:repeat(3,1fr)!important}.kfields{grid-template-columns:1fr}}
+@media(max-width:800px){nav{display:grid!important;grid-template-columns:repeat(3,1fr)!important}.kfields{grid-template-columns:1fr}}
 
 .kdesk{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 .kdesk>div{min-width:0}.kdesk small,.line small{display:block;margin-top:3px}
@@ -173,6 +173,22 @@ form{display:grid;gap:10px}form label{margin:4px 0}.card{overflow-wrap:anywhere}
 .kdesk #cad{gap:5px}.kdesk #cad input,.kdesk #cad select{margin-top:3px;font-size:15px;min-height:35px;padding:6px}
 .kfields button{min-height:35px;font-size:13px;padding:4px 8px}
 .kproducts button{font-size:14px;padding:9px}.kproducts small{font-size:12px}
-@media(min-width:1150px){.kdesk{grid-template-columns:1.06fr 1fr 1.12fr}section:has(.kdesk){padding:12px 20px}section:has(.kdesk) h1{font-size:24px;margin:0}section:has(.kdesk)>small{display:none}.kslots button{padding:7px 12px}}
+@media(min-width:1150px){.kdesk{grid-template-columns:1.06fr 1fr 1.12fr}section:has(.kdesk){padding:12px 20px}section:has(.kdesk) h1{font-size:24px;margin:0}section:has(.kdesk)>small{display:none}}
 @media(max-width:850px){.kdesk{grid-template-columns:1fr}}
+nav{grid-template-columns:minmax(0,1fr)}
+.posto{min-width:0;gap:9px;padding:12px 8px;text-align:left;font-size:14px}
+.posto span:last-child{min-width:0}.posto small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px;font-size:12px}
+.posto .numero{display:grid;place-items:center;flex:none;background:#1c2c44;color:#90bfff;font-size:13px;width:30px;height:30px;border-radius:7px;font-weight:700}
+.posto.on .numero{background:#2469e6;color:white}.posto.on small{color:#accfff}
+.kdesk h2{display:flex;align-items:center;gap:9px;padding-bottom:13px;border-bottom:1px solid #293951}
+.kdesk svg{color:#78b5ff}.kproducts button{display:flex;justify-content:start;gap:10px;min-height:70px}
+.kproducts small{color:#91c5ff;font-size:14px}.kproducts button:hover{background:#214578;border-color:#408aff}
+.kdesk .card{padding:18px}.kdesk #cad{gap:11px}.kdesk{gap:16px;margin-top:18px}
+.pedidoVazio{display:grid;justify-items:center;gap:12px;text-align:center;color:#9fb3cf;padding:36px 8px}
+.pedidoVazio svg{width:34px;height:34px}.totalPedido{padding:16px 0;font-weight:600}.totalPedido strong{font-size:23px}
+.opcoes{display:flex;gap:8px;margin:10px 0 15px}.opcoes button{flex:auto;font-size:13px;padding:7px;min-height:36px}
+.opcoes button:last-child{color:#ffb4b4;background:none;border-color:transparent}
+@media(max-width:1280px){.kdesk .card{padding:12px}.kdesk{gap:10px}.kproducts button{gap:6px}.kproducts svg{display:none}}
+@media(max-width:1080px){.posto{font-size:12px;gap:5px;padding:7px 3px}.posto .numero{width:23px;height:23px}}
+@media(max-width:800px){.posto{font-size:11px;text-align:center}.posto .numero{display:none}.posto span:last-child{max-width:100%}.posto small{font-size:10px}}
 </style><div id="app"></div><script src="/pedidos.js"></script><script src="/caixa.js"></script></html>

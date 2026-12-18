@@ -8,24 +8,47 @@ function retomar(){
 const labelPedido=d=>esc(d.canal)+(d.mesa?' · Mesa '+esc(d.mesa):'')+(d.nome?' · '+esc(d.nome):'')
 const inputK=(k,label)=>'<label>'+label+'<input maxlength="160" name="'+k+'" value="'+attr(draft[k])+'"></label>'
 const selectK=(k,label,options)=>'<label>'+label+'<select name="'+k+'">'+options.map(([v,n])=>'<option value="'+attr(v)+'" '+(draft[k]===v?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>'
-function painel(){
- const tabs=[1,2,3].map(i=>{
-  const r=fila.ras.find(x=>x.lugar===i)
-  return btn('slot'+i,(i===3?'Balcão rápido':'Atendimento '+i)+'<small>'+(r?labelPedido(r.dados):'Livre')+'</small>',i===lugar?'primary':'')
+const tituloAtendimento=i=>i===3?'Balcão rápido':'Atendimento '+i
+function resumoAtendimento(d){
+ const n=d.itens.reduce((s,x)=>s+x.q,0)
+ return labelPedido(d)+(n?' · '+n+(n===1?' item':' itens'):'')
+}
+function menuAtendimentos(){
+ return [1,2,3].map(i=>{
+  const ativo=view===5&&lugar===i
+  const salvo=fila?.turno===t.id?fila.ras.find(x=>x.lugar===i):null
+  const d=ativo&&dirty?draft:salvo?.dados
+  const resumo=d?resumoAtendimento(d):ativo?'Novo pedido':fila?.turno===t.id?'Livre':''
+  return '<button type="button" data-a="slot'+i+'" class="posto '+(ativo?'on':'')+'" '+(ativo?'aria-current="page"':'')+'>'+
+   '<span class="numero">'+(i===3?icon(5):'0'+i)+'</span><span>'+tituloAtendimento(i)+'<small>'+resumo+'</small></span></button>'
  }).join('')
+}
+function painel(){
  const d=draft,delivery=d.canal==='Delivery'
  const cadastro='<div id="cad">'+(lugar===3?'<b>Balcão</b>':selectK('canal','Canal',['Delivery','Balcão','Retirada','Salão'].map(x=>[x,x])))+
  (d.canal==='Salão'?inputK('mesa','Mesa'):'')+
  '<div class="kfields">'+inputK('telefone','Telefone com DDD')+btn('buscar','Buscar cliente')+'</div>'+inputK('nome','Cliente')+
  (delivery?(agenda.length?'<div class="kbuttons">'+agenda.map((x,i)=>btn('end'+i,esc(x))).join('')+'</div>':'')+inputK('endereco','Endereço completo e referência')+
  selectK('taxa','Entrega',[[200,'São Jorge · R$ 2'],[300,'Intermediária · R$ 3'],[500,'Esperança Nova · R$ 5']]):'')+inputK('nota','Observações de preparo')+'</div>'
- let soma=d.taxa
+ let soma=d.itens.length?d.taxa:0
  const carrinho=d.itens.map(x=>{
   const c=state.catalogo.find(y=>y.id===x.id);soma+=x.q*c.preco
   return row(esc(c.nome)+'<small>'+br(c.preco*x.q)+'</small>','<div class="row">'+btn('sub'+x.id,'−','mini')+x.q+btn('add'+x.id,'+','mini')+'</div>')
  }).join('')
- return '<div class="kslots">'+tabs+'</div><div class="kdesk">'+card('Dados do atendimento',cadastro)+
- '<div class="card"><h2>Produtos</h2><div class="kproducts">'+state.catalogo.map(x=>btn('add'+x.id,esc(x.nome)+'<small>'+br(x.preco)+' · '+esc(x.setor)+'</small>')).join('')+'</div></div><div>'+card('Prévia do pedido','<small id="salvo">'+(dirty?'Alterações pendentes':slot()?'Salvo neste computador':'Novo atendimento')+'</small>'+(carrinho||'<p>Escolha os produtos para começar.</p>')+(delivery?row('Entrega',br(d.taxa)):'')+row('Total',br(soma))+btn('enviar','Revisar e confirmar','full primary')+btn('guardar','Salvar rascunho','full')+btn('descartar','Descartar rascunho','full')+'<small>Trocar de atendimento salva as alterações. A cozinha só recebe após sua confirmação.</small>')+'</div></div>'
+ const produtos=state.catalogo.map(x=>btn('add'+x.id,
+  icon(({Bar:11,Fritadeira:10,Chapa:9,Pizzaria:8})[x.setor]??2)+
+  '<span>'+esc(x.nome)+'<small>'+br(x.preco)+'</small></span>')).join('')
+ const quantidade=d.itens.reduce((n,x)=>n+x.q,0)
+ const resumo='<small id="salvo">'+(dirty?'Alterações pendentes':slot()?'Rascunho salvo':'Novo pedido')+'</small>'+
+  (carrinho||'<div class="pedidoVazio">'+icon(1)+'Escolha um produto para começar.</div>')+
+  (delivery&&quantidade?row('Entrega',br(d.taxa)):'')+
+  '<div class="split totalPedido">Total<strong>'+br(soma)+'</strong></div>'+
+  '<button type="button" class="full primary" data-a="enviar" '+(quantidade?'':'disabled')+'>Revisar e confirmar</button>'+
+  '<div class="opcoes">'+btn('guardar','Salvar rascunho')+btn('descartar','Descartar')+'</div>'+
+  '<small>A troca de atendimento salva o rascunho. Só a confirmação envia o pedido para preparo.</small>'
+ return '<div class="kdesk">'+card(icon(6)+' Dados do cliente',cadastro)+
+  card(icon(0)+' Produtos','<div class="kproducts">'+produtos+'</div>')+
+  card(icon(1)+' Pedido'+(quantidade?' · '+quantidade+(quantidade===1?' item':' itens'):''),resumo)+'</div>'
 }
 function andamento(){
  const grupos={}
@@ -52,10 +75,9 @@ async function guardar(){
  dirty=false
 }
 async function acaoPedido(a){
- if(a.startsWith('slot')){await guardar();lugar=+a.slice(4);return load(5)}
  if(a==='guardar'){await guardar();flash=slot()?'Rascunho salvo.':'Preencha os dados ou adicione um item.';return render()}
  if(a==='descartar'){
-  if(!confirm('Descartar somente este rascunho?'))return
+  if(!confirm('Descartar o rascunho de '+tituloAtendimento(lugar)+'?'))return
   if(slot())await pedidoApi('descartar',contexto())
   dirty=false;return load(5)
  }
@@ -77,7 +99,7 @@ async function acaoPedido(a){
   await guardar()
   let soma=draft.taxa
   const linhas=draft.itens.map(x=>{const c=state.catalogo.find(v=>v.id===x.id);soma+=c.preco*x.q;return x.q+' × '+c.nome})
-  if(!confirm([draft.canal,draft.nome,draft.telefone,draft.endereco,draft.mesa&&'Mesa '+draft.mesa,...linhas,draft.nota,'Total '+br(soma),'Enviar para preparo?'].filter(Boolean).join('\n')))return render()
+  if(!confirm([tituloAtendimento(lugar),draft.canal,draft.nome,draft.telefone,draft.endereco,draft.mesa&&'Mesa '+draft.mesa,...linhas,draft.nota,'Total '+br(soma),'Enviar para preparo?'].filter(Boolean).join('\n')))return render()
   const r=await pedidoApi('confirmar',{...contexto(),dados:draft,total:soma})
   flash='Pedido #'+r.pedido+' enviado para preparo.';return load(6)
  }
@@ -89,6 +111,7 @@ document.addEventListener('input',e=>{
  const {name,value}=e.target
  draft[name]=name==='taxa'?Number(value):name==='telefone'?value.replace(/\D/g,''):value.trim()
  dirty=true;$('#salvo').textContent='Alterações pendentes'
+ if(['nome','mesa','telefone'].includes(name))$('.posto.on small').innerHTML=resumoAtendimento(draft)
  if(name==='telefone'){if(agenda.length){draft.endereco='';if($('[name=endereco]'))$('[name=endereco]').value=''}agenda=[];$('.kbuttons')?.remove()}
  if(name==='canal'){draft.mesa='';draft.endereco='';draft.taxa=value==='Delivery'?200:0}
  if(['canal','taxa'].includes(name))render()
