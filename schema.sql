@@ -1,0 +1,87 @@
+BEGIN;
+CREATE TABLE IF NOT EXISTS operador(
+ nome text PRIMARY KEY CHECK(nome IN ('Matheus','Proprietária')), segredo text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS turno(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ aberto timestamptz NOT NULL DEFAULT clock_timestamp(), fundo bigint NOT NULL CHECK(fundo>=0),
+ anterior bigint, fechado timestamptz, contado bigint, remanescente bigint, esperado bigint,
+ motivo text, conferido timestamptz, parecer text,
+ CHECK (fechado IS NULL OR (contado>=0 AND remanescente BETWEEN 0 AND contado))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS apenas_um ON turno ((true)) WHERE fechado IS NULL;
+CREATE TABLE IF NOT EXISTS produto(
+ id int PRIMARY KEY, nome text NOT NULL, preco bigint NOT NULL CHECK(preco>0)
+);
+INSERT INTO produto VALUES(1,'Água mineral',300),(2,'Refrigerante lata',600),(3,'Suco de uva',800),(4,'Refrigerante 2 L',1400) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS movimento(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, turno bigint NOT NULL REFERENCES turno,
+ hora timestamptz NOT NULL DEFAULT clock_timestamp(), autor text NOT NULL REFERENCES operador,
+ tipo text NOT NULL CHECK(tipo IN ('venda','sangria','reforço')), descricao text NOT NULL,
+ valor bigint NOT NULL CHECK(valor>0), recebido bigint, itens jsonb,
+ CHECK(tipo<>'venda' OR (recebido IS NOT NULL AND recebido>=valor AND itens IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS por_turno ON movimento(turno,id);
+CREATE TABLE IF NOT EXISTS recibo(
+ chave uuid PRIMARY KEY, autor text NOT NULL, pedido jsonb NOT NULL, resposta jsonb NOT NULL
+);
+CREATE OR REPLACE VIEW resumo AS
+SELECT t.*,coalesce(m.vendas,0)::bigint vendas, coalesce(m.saidas,0)::bigint saidas,coalesce(m.entradas,0)::bigint entradas,
+ (t.fundo+coalesce(m.vendas,0)+coalesce(m.entradas,0)-coalesce(m.saidas,0))::bigint saldo,
+ coalesce(m.n,0) AS versao
+FROM turno t LEFT JOIN LATERAL (
+ SELECT sum(valor) FILTER(WHERE tipo='venda') vendas,sum(valor) FILTER(WHERE tipo='sangria') saidas,
+ sum(valor) FILTER(WHERE tipo='reforço') entradas,count(*) n FROM movimento WHERE turno=t.id
+) m ON true;
+CREATE OR REPLACE FUNCTION aplicar(u text, p jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE
+ k uuid := (p->>'chave')::uuid; op text:=p->>'acao'; r recibo; t resumo; ultimo turno;
+ v bigint:=(p->>'valor')::bigint; rem bigint:=(p->>'manter')::bigint; soma bigint; lista jsonb;
+ nota text:=trim(coalesce(p->>'motivo','')); ref bigint; mov bigint;
+BEGIN
+ -- Serializar as alterações da única gaveta. Cada chamada é uma transação.
+ PERFORM pg_advisory_xact_lock(47103);
+ SELECT * INTO r FROM recibo WHERE chave=k;
+ IF FOUND THEN
+  IF r.autor<>u OR r.pedido<>p THEN RAISE EXCEPTION 'KIKAS Chave já usada com outros dados.'; END IF;
+  RETURN r.resposta;
+ END IF;
+ IF (op='conferir' AND u<>'Proprietária') OR (op<>'conferir' AND u<>'Matheus') THEN
+  RAISE EXCEPTION 'KIKAS Operação sem permissão para este perfil.';
+ END IF;
+ SELECT * INTO t FROM resumo WHERE fechado IS NULL;
+ IF op='abrir' THEN
+  SELECT * INTO ultimo FROM turno ORDER BY id DESC LIMIT 1;
+  IF t.id IS NOT NULL OR coalesce(ultimo.id,0) IS DISTINCT FROM (p->>'anterior')::bigint THEN
+   RAISE EXCEPTION 'KIKAS O turno mudou. Atualize antes de abrir.';
+  END IF;
+  IF ultimo.remanescente IS NOT NULL AND v<>ultimo.remanescente AND nota='' THEN RAISE EXCEPTION 'KIKAS Justifique a diferença inicial.'; END IF;
+  INSERT INTO turno(fundo,anterior,motivo) VALUES(v,ultimo.remanescente,nota) RETURNING id INTO ref;
+ ELSIF op='conferir' THEN
+  UPDATE turno SET conferido=clock_timestamp(),parecer=nota WHERE id=(p->>'turno')::bigint AND fechado IS NOT NULL AND conferido IS NULL AND nota<>'' RETURNING id INTO ref;
+  IF NOT FOUND THEN RAISE EXCEPTION 'KIKAS Informe o parecer de um turno fechado ainda não conferido.'; END IF;
+ ELSE
+  IF t.id IS NULL OR t.id IS DISTINCT FROM (p->>'turno')::bigint OR t.versao IS DISTINCT FROM (p->>'versao')::bigint THEN
+   RAISE EXCEPTION 'KIKAS Caixa alterado em outra tela. Confira os movimentos e tente novamente.';
+  END IF;
+  ref:=t.id;
+  IF op='venda' THEN
+   SELECT sum(c.preco*x.q),jsonb_agg(jsonb_build_object('nome',c.nome,'q',x.q,'preco',c.preco) ORDER BY c.id)
+    INTO soma,lista FROM jsonb_to_recordset(p->'itens') AS x(id int,q int) JOIN produto c USING(id) WHERE x.q BETWEEN 1 AND 99;
+   IF soma IS NULL OR jsonb_array_length(lista)<>jsonb_array_length(p->'itens') OR soma IS DISTINCT FROM (p->>'total')::bigint OR v<soma OR v-soma>t.saldo THEN
+    RAISE EXCEPTION 'KIKAS Confira itens, preço, pagamento e troco disponível.';
+   END IF;
+   INSERT INTO movimento(turno,autor,tipo,descricao,valor,recebido,itens) VALUES(ref,u,op,'Balcão',soma,v,lista) RETURNING id INTO mov;
+  ELSIF op IN ('sangria','reforço') THEN
+   IF nota='' OR v<=0 OR (op='sangria' AND v>t.saldo) THEN RAISE EXCEPTION 'KIKAS Revise o valor, o saldo e o motivo.'; END IF;
+   INSERT INTO movimento(turno,autor,tipo,descricao,valor) VALUES(ref,u,op,nota,v) RETURNING id INTO mov;
+  ELSIF op='fechar' THEN
+   IF rem IS NULL OR rem>v OR (v<>t.saldo AND nota='') THEN RAISE EXCEPTION 'KIKAS Confira o fundo e justifique eventual diferença.'; END IF;
+   UPDATE turno SET contado=v,esperado=t.saldo,remanescente=rem,fechado=clock_timestamp(),motivo=concat_ws(' • ',nullif(motivo,''),nullif(nota,'')) WHERE id=ref;
+  ELSE RAISE EXCEPTION 'KIKAS Ação inválida.'; END IF;
+ END IF;
+ r.resposta:=jsonb_build_object('turno',ref,'movimento',mov);
+ INSERT INTO recibo VALUES(k,u,p,r.resposta);
+ RETURN r.resposta;
+END $$;
+COMMIT;

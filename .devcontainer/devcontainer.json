@@ -1,0 +1,1 @@
+{"name":"Kikas - testes isolados","build":{"dockerfile":"Dockerfile"},"remoteUser":"node","otherPortsAttributes":{"onAutoForward":"ignore"},"postCreateCommand":"npm test"}

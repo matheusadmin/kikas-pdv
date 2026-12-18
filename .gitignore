@@ -1,0 +1,7 @@
+dados/
+*.dump
+*.log
+.env*
+*.exe
+*.zip
+node_modules/
