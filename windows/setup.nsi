@@ -7,7 +7,11 @@ CRCCheck force
 !define VERSION "0.2.1"
 !define REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\KikasTreino"
 Name "Kikas • Treinamento ${VERSION}"
+!ifdef NATIVO
+OutFile "${OUT}\Kikas-Setup-${VERSION}.exe"
+!else
 OutFile "${OUT}/Kikas-Setup-${VERSION}.exe"
+!endif
 InstallDir "$LOCALAPPDATA\KikasPiloto\app-${VERSION}"
 VIProductVersion "0.2.1.0"
 VIAddVersionKey "ProductName" "Kikas Treinamento"
@@ -39,7 +43,11 @@ FunctionEnd
 Section "Caixa"
  SetShellVarContext current
  SetOutPath "$INSTDIR"
+!ifdef NATIVO
+ File /r "${STAGE}\*"
+!else
  File /r "${STAGE}/*"
+!endif
  DetailPrint "Verificando a base de treinamento e a compatibilidade..."
  nsExec::Exec '"$INSTDIR\node.exe" "$INSTDIR\desktop.mjs" instalar'
  Pop $0

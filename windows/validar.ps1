@@ -34,11 +34,11 @@ if (!(Test-Path $nsis)) {
     $nsis = Join-Path $base 'package\Bin\makensis.exe'
 }
 foreach($script in 'launcher','setup'){
-    & $nsis /V2 "/DICO=$PWD\windows\kikas.ico" "/DOUT=$base" "/DSTAGE=$stage" "windows\$script.nsi"
+    & $nsis /V2 /DNATIVO "/DICO=$PWD\windows\kikas.ico" "/DOUT=$base" "/DSTAGE=$stage" "windows\$script.nsi"
 }
 $instalador = Start-Process "$base\Kikas-Setup-0.2.1.exe" -ArgumentList '/S' -PassThru
 $piloto = "$env:LOCALAPPDATA\KikasPiloto"
-if (!$instalador.WaitForExit(120000) -or $instalador.ExitCode -ne 0) {
+if (!$instalador.WaitForExit(60000) -or $instalador.ExitCode -ne 0) {
     if(Test-Path "$piloto\instalacao.log"){Get-Content "$piloto\instalacao.log" -Tail 3}
     throw 'Instalação falhou'
 }

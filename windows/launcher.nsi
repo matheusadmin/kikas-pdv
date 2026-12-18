@@ -2,7 +2,11 @@
 RequestExecutionLevel user
 SilentInstall silent
 Name "Kikas Treinamento"
+!ifdef NATIVO
+OutFile "${STAGE}\Kikas.exe"
+!else
 OutFile "${STAGE}/Kikas.exe"
+!endif
 Icon "${ICO}"
 !include "FileFunc.nsh"
 !include "LogicLib.nsh"
