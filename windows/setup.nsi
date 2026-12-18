@@ -4,7 +4,7 @@ SetCompressor /SOLID zlib
 CRCCheck force
 !include "MUI2.nsh"
 !include "x64.nsh"
-!define VERSION "0.2.2"
+!define VERSION "0.2.3"
 !define REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\KikasTreino"
 Name "Kikas • Treinamento ${VERSION}"
 !ifdef NATIVO
@@ -13,7 +13,7 @@ OutFile "${OUT}\Kikas-Setup-${VERSION}.exe"
 OutFile "${OUT}/Kikas-Setup-${VERSION}.exe"
 !endif
 InstallDir "$LOCALAPPDATA\KikasPiloto\app-${VERSION}"
-VIProductVersion "0.2.2.0"
+VIProductVersion "0.2.3.0"
 VIAddVersionKey "ProductName" "Kikas Treinamento"
 VIAddVersionKey "FileDescription" "Instalador do caixa local da Kikas"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -77,7 +77,7 @@ Section "Caixa"
  CreateShortCut "$DESKTOP\Kikas - Treinamento.lnk" "$INSTDIR\Kikas.exe"
  CreateShortCut "$SMPROGRAMS\Kikas Treinamento\Kikas.lnk" "$INSTDIR\Kikas.exe"
  CreateShortCut "$SMPROGRAMS\Kikas Treinamento\Cópia de segurança.lnk" "$INSTDIR\Kikas.exe" "backup"
- CreateShortCut "$SMPROGRAMS\Kikas Treinamento\Atualizar Kikas.lnk" "$INSTDIR\Kikas.exe" "atualizar"
+ Delete "$SMPROGRAMS\Kikas Treinamento\Atualizar Kikas.lnk"
  WriteRegStr HKCU "${REG}" "DisplayName" "Kikas - Treinamento"
  WriteRegStr HKCU "${REG}" "DisplayVersion" "${VERSION}"
  WriteRegStr HKCU "${REG}" "DisplayIcon" "$INSTDIR\Kikas.exe"
@@ -92,8 +92,14 @@ Section "Uninstall"
  Abort
  nsExec::Exec '"$INSTDIR\node.exe" "$INSTDIR\desktop.mjs" remover'
  Pop $0
- ${If} $0 != 0
-  MessageBox MB_ICONSTOP "Verifique o turno e encerre o caixa antes de remover."
+ ${If} $0 == 21
+  MessageBox MB_ICONSTOP "Encerre o Kikas pelo menu Sistema antes de remover."
+  Abort
+ ${ElseIf} $0 == 22
+  MessageBox MB_ICONSTOP "Turno aberto. Acesse Movimentos, feche o turno e encerre pelo menu Sistema."
+  Abort
+ ${ElseIf} $0 != 0
+  MessageBox MB_ICONSTOP "Falha na verificação. Consulte instalacao.log na pasta KikasPiloto."
   Abort
  ${EndIf}
  Delete "$DESKTOP\Kikas - Treinamento.lnk"

@@ -55,7 +55,7 @@ function render(){
  let body='',list=state.catalogo.filter(x=>items[x.id])
  total=list.reduce((n,x)=>n+x.preco*items[x.id],0)
  if(view===7){
- body='<div class="duo">'+card('Kikas 0.2.2','<p>Treinamento local para Windows · 64 bits</p><p>Use o atalho de cópia de segurança no menu Iniciar após encerrar o programa.</p>'+btn('encerrar','Encerrar programa','full primary'))+card('Atualizações',t?'<p>Feche o turno para atualizar.</p>':'<p>Consulte as versões na conta autorizada do GitHub. Para instalar um pacote assinado, encerre o programa e use Atualizar Kikas no menu Iniciar.</p><p>A instalação de pacotes exige uma chave pública de confiança configurada pela manutenção.</p><a style="color:#87ccff" target="_blank" rel="noreferrer" href="https://github.com/matheusadmin/kikas-pdv/releases">Consultar versões no GitHub</a>')+'</div>'
+ body='<div class="duo">'+card('Kikas 0.2.3','<p>Treinamento local para Windows · 64 bits</p><p>Use o atalho de cópia de segurança no menu Iniciar após encerrar o programa.</p>'+btn('encerrar','Encerrar programa','full primary'))+card('Atualizações','<div id="canal"></div>')+'</div>'
  }else if(view===0&&manager&&!t)body='<div class="duo">'+card('Abertura de caixa',form('abrir',fld('valor','Fundo contado (R$)')+fld('motivo','Motivo se houver diferença','text',false),'Abrir turno'))+card('Referência anterior',last?row('Fundo deixado',br(last.remanescente))+'<p class="lead muted">Registre o dinheiro contado antes da primeira movimentação.</p>':'<p class="lead muted">Primeiro turno. O fundo inicial pode ser zero.</p>')+'</div>'
  else if(view===0&&manager){
  body='<div class="metrics">'+[['Fundo inicial',t.fundo],['Vendas',t.vendas],['Gaveta',t.saldo]].map(([n,v])=>'<div class="metric"><div><small>'+n+'</small><strong>'+br(v)+'</strong></div></div>').join('')+'</div><div class="duo"><div class="stack"><h2>Bebidas · balcão</h2><div class="products">'+state.catalogo.filter(x=>x.id<=4).map(x=>btn('mais'+x.id,icon(11)+esc(x.nome)+'<span>'+br(x.preco)+'</span>','tile')).join('')+'</div></div>'+card('Venda em dinheiro',(list.length?list.map(x=>row(esc(x.nome)+'<small>'+br(x.preco)+' por un.</small>','<div class="row">'+btn('menos'+x.id,'−','mini')+items[x.id]+btn('mais'+x.id,'+','mini')+'</div>')).join(''):'<p class="lead muted">Selecione uma bebida para começar.</p>')+row('Total','<span class="money">'+br(total)+'</span>')+(total?form('venda',fld('valor','Dinheiro recebido (R$)')+'<div id="due" aria-live="polite">Confira o troco antes de receber.</div>','Confirmar recebimento')+btn('limpar','Limpar itens','full'):''))+'</div>'
@@ -73,8 +73,12 @@ function render(){
  let x=current
  body='<div class="duo">'+card('Turno '+x.id,'<small>'+data(x.aberto)+' → '+(x.fechado?data(x.fechado):'em aberto')+'</small>'+row('Fundo inicial',br(x.fundo))+(x.anterior!==null?row('Diferença inicial',br(x.fundo-x.anterior)):'')+row('Vendas',br(x.vendas))+row('Reforços',br(x.entradas))+row('Sangrias',br(x.saidas))+row('Esperado',br(x.saldo))+(x.fechado?row('Contado',br(x.contado))+row('Diferença final',br(x.contado-x.esperado))+row('Retirado no fechamento',br(x.contado-x.remanescente))+row('Fundo deixado',br(x.remanescente)):'')+esc(x.motivo)+(x.conferido?row('Conferido em '+data(x.conferido),esc(x.parecer)):(!manager&&x.fechado?form('conferir',fld('motivo','Parecer da proprietária'),'Registrar conferência'):''))+btn('print','Imprimir relatório','full'))+card('Movimentos',detail.map(m=>row('#'+m.id+' · '+m.tipo+' · '+br(m.valor)+'<small>'+esc(m.descricao)+' · '+data(m.hora)+'</small>',m.itens?btn('via'+m.id,'Ver via','mini'):'')).join('')||'<p class="lead">Sem movimentos.</p>')+'</div>'
  }
- $('#app').innerHTML='<div class="shell"><aside>'+brand+'<nav>'+(manager?btn('inicio',icon(4)+' Caixa',view===0?'on':'')+(t?menuAtendimentos()+btn('fila',icon(2)+' Pedidos',view===6?'on':'')+btn('mov',icon(1)+' Movimentos',view===2?'on':''):''):'')+btn('historico',icon(0)+' Histórico',view===1?'on':'')+(instalado&&manager?btn('sistema',icon(12)+' Sistema'):'')+btn('sair',icon(6)+' Sair')+'</nav></aside><main><header><span class="pill warm">TREINAMENTO · 0.2.2</span>'+(nativa?btn('tela','Tela cheia · F11','mini'):'')+'<b>'+state.nome+'</b></header><section><h1>'+['Caixa de balcão','Histórico','Controle da gaveta','Relatório','Venda registrada',tituloAtendimento(lugar),'Pedidos e produção','Sistema'][view]+'</h1><small>Base de treinamento · sem valor fiscal</small><div id="error" role="alert"></div><div id="flash">'+esc(flash)+'</div>'+body+'</section></main></div>'
+ $('#app').innerHTML='<div class="shell"><aside>'+brand+'<nav>'+(manager?btn('inicio',icon(4)+' Caixa',view===0?'on':'')+(t?menuAtendimentos()+btn('fila',icon(2)+' Pedidos',view===6?'on':'')+btn('mov',icon(1)+' Movimentos',view===2?'on':''):''):'')+btn('historico',icon(0)+' Histórico',view===1?'on':'')+(instalado&&manager?btn('sistema',icon(12)+' Sistema'):'')+btn('sair',icon(6)+' Sair')+'</nav></aside><main><header><span class="pill warm">TREINAMENTO · 0.2.3</span>'+(nativa?btn('tela','Tela cheia · F11','mini'):'')+'<b>'+state.nome+'</b></header><section><h1>'+['Caixa de balcão','Histórico','Controle da gaveta','Relatório','Venda registrada',tituloAtendimento(lugar),'Pedidos e produção','Sistema'][view]+'</h1><small>Base de treinamento · sem valor fiscal</small><div id="error" role="alert"></div><div id="flash">'+esc(flash)+'</div>'+body+'</section></main></div>'
  flash=''
+ if(nativa&&manager){
+  exibirVersao()
+  if(!temporizador&&versao.fase==='consultando')void consultarVersao()
+ }
 }
 async function guard(f){
  if(busy)return;busy=true;$("#app").inert=true
@@ -94,6 +98,15 @@ document.addEventListener('click',e=>{
   return a==='fila'?load(6):load(5,null,Number(a.slice(4)))
  }
  if(a==='tela')return api('tela')
+ if(a==='depois'){adiada=true;exibirVersao();return}
+ if(a==='consultar'){adiada=false;await consultarVersao(true);return}
+ if(a==='instalar'){
+  if(t)throw Error('Feche o turno antes de atualizar.')
+  if(!confirm('Encerrar o Kikas e abrir o instalador da versão '+versao.versao+'? A instalação verifica o backup antes de atualizar.'))return
+  await api('instalar',{versao:versao.versao})
+  $('#app').innerHTML='<section class="login">'+brand+'<p>Abrindo o instalador. Aguarde o encerramento do Kikas.</p></section>'
+  return
+ }
  if(a==='sistema')return load(7)
  if(a==='encerrar'){
   if(!confirm('Encerrar o programa neste computador? O turno permanecerá como está.'))return
@@ -139,6 +152,31 @@ document.addEventListener('submit',e=>{
  await load(a==='fechar'||a==='conferir'?3:0,r.turno)
  })
 })
+let versao={fase:'consultando'},adiada=false,temporizador
+function exibirVersao(){
+ $('#avisoVersao')?.remove()
+ const local=$('#canal')
+ const pronta=versao.fase==='pronta'
+ const mensagens={
+  consultando:'Consultando o GitHub…',baixando:'Baixando a versão '+versao.versao+' em segundo plano…',
+  atual:'Nenhuma versão mais recente disponível.',cli:'GitHub CLI ausente. Instale-o em Arquivos de Programas e conecte a conta autorizada.',
+  invalida:'Não foi possível validar o pacote. Instalação bloqueada.',
+  indisponivel:'Consulta indisponível. Confira a internet e o acesso do GitHub CLI ao repositório privado.',
+  pronta:'Versão '+versao.versao+' baixada e verificada.'
+ }
+ const acao=t?'<small>Feche o turno para atualizar.</small>':btn('instalar','Atualizar agora','primary')
+ if(local){
+  local.innerHTML='<p role="status">'+esc(mensagens[versao.fase])+'</p>'+(pronta?acao:['consultando','baixando'].includes(versao.fase)?'':btn('consultar','Verificar novamente'))
+ }else if(pronta&&!adiada&&[0,3].includes(view)&&$('main section')){
+  $('main section h1').insertAdjacentHTML('afterend','<div class="card wrap" role="status" id="avisoVersao"><b>'+esc(mensagens.pronta)+'</b>'+acao+btn('depois','Lembrar depois','mini')+'</div>')
+ }
+}
+async function consultarVersao(forcar=false){
+ clearTimeout(temporizador)
+ try{versao=await api(forcar?'consultar':'versao')}catch{versao={fase:'indisponivel'}}
+ exibirVersao()
+ if(['consultando','baixando'].includes(versao.fase))temporizador=setTimeout(()=>consultarVersao(),2500)
+}
 api('inicio').then(x=>{instalado=!!x.instalado;nativa=!!x.nativa;return x.nome?load(x.nome==='Matheus'?0:1):login(x.novo)}).then(()=>{if(nativa)return api('janela-pronta')}).catch(e=>$('#app').textContent=e.message)
 
 window.kikasFechar=async()=>{

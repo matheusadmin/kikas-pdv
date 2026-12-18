@@ -35,6 +35,9 @@ export function encerrar(){
 }
 export const iniciado=()=>ready
 export let janelaPronta=false
+export let instalador:string|undefined
+let canal:any
+export function registrarCanal(c:any){canal=c}
 // Uma conexão especulativa do WebView2 pode ficar sem enviar a primeira requisição.
 const semPedido=new Set<import('node:net').Socket>()
 const server=createServer(async(req,res)=>{
@@ -81,6 +84,17 @@ const server=createServer(async(req,res)=>{
  }
  if(!user||user.exp<Date.now())return json({erro:'Entre novamente.'},401)
  user.exp=Date.now()+1800000
+ if(canal&&['/versao','/consultar','/instalar'].includes(path)){
+  requireOk(user.nome==='Matheus')
+  if(path==='/versao')return json(canal.status())
+  if(path==='/consultar'){void canal.consultar();return json(canal.status())}
+  requireOk(canal.status().fase==='pronta'&&p.versao===canal.status().versao,'Consulte a atualização novamente.')
+  requireOk(await sql('select count(*) from turno where fechado is null;')==='0','Feche o turno antes de atualizar.')
+  try{instalador=await canal.preparar()}catch{return json({erro:'Falha ao verificar o instalador. Consulte novamente.'},409)}
+  json({ok:true})
+  void encerrar().catch(()=>{instalador=undefined;process.exitCode=1}).finally(()=>process.emit('kikas-fechar' as any))
+  return
+ }
  if(path==='/encerrar'&&process.env.KIKAS_INSTALADO==='1'){
   requireOk(user.nome==='Matheus')
   json({ok:true})

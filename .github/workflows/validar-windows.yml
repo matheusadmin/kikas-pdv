@@ -9,6 +9,8 @@ permissions:
 jobs:
   piloto:
     runs-on: windows-2022
+    outputs:
+      publica: ${{ steps.assinar.outputs.publica }}
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +24,7 @@ jobs:
             janela/target
             janela/Cargo.lock
           key: kikas-rust-v1-${{ hashFiles('janela/Cargo.toml') }}
+          restore-keys: kikas-rust-v1-
       - name: Compilar janela Tauri com WebView2
         run: cargo build --manifest-path janela/Cargo.toml
       - name: Conferir binário
@@ -29,15 +32,21 @@ jobs:
       - name: Instalar e testar o piloto em máquina limpa
         shell: pwsh
         run: ./windows/validar.ps1
+      - name: Assinar o pacote testado com chave efêmera
+        id: assinar
+        run: node windows/assinar.mjs
       - uses: actions/upload-artifact@v4
         with:
-          name: instalador-022
-          path: Kikas-Setup-0.2.2.exe
+          name: instalador-023
+          path: |
+            Kikas-Setup-0.2.3.exe
+            kikas.json
           if-no-files-found: error
           retention-days: 1
   treinamento:
     needs: piloto
-    if: github.repository == 'matheusadmin/kikas-pdv' && github.ref == 'refs/heads/main' && github.event.repository.private == true && github.event.head_commit.message == 'Kikas 0.2.2 • Validar e publicar a janela de treinamento'
+    name: Kikas win64 ${{ needs.piloto.outputs.publica }}
+    if: github.repository == 'matheusadmin/kikas-pdv' && github.ref == 'refs/heads/main' && github.event.repository.private == true && github.event.head_commit.message == 'Kikas 0.2.3 • Publicar piloto com atualizador'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -45,22 +54,22 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: instalador-022
+          name: instalador-023
       - name: Registrar o mesmo instalador validado como pré-versão privada
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          file=Kikas-Setup-0.2.2.exe
+          file=Kikas-Setup-0.2.3.exe
           test -f "$file"
           sha256sum "$file" > SHA256SUMS
           cat >notas.md <<'TEXTO'
           Piloto de treinamento para Windows x64 com janela própria, Tauri e WebView2. Use F11 para tela cheia. O X encerra o programa e preserva o turno.
 
-          Baixe Kikas-Setup-0.2.2.exe. Se já instalou a 0.2.1, feche o turno e encerre pelo menu Sistema antes de instalar. Não desinstale a versão anterior primeiro. Requer WebView2 Runtime e Microsoft Visual C++ x64. O instalador ainda não tem assinatura Authenticode. Não desative proteções do Windows.
+          Baixe Kikas-Setup-0.2.3.exe. Se já usa o Kikas, feche o turno e encerre pelo menu Sistema antes de instalar. Não desinstale a versão anterior primeiro. Requer WebView2 Runtime e Microsoft Visual C++ x64. O instalador ainda não tem assinatura Authenticode. Não desative proteções do Windows.
 
-          Somente dados fictícios. Não há emissão fiscal ou atualização automática.
+          Somente dados fictícios. Sem emissão fiscal. Login compacto, atendimentos separados e busca automática de versões futuras via GitHub CLI autenticado. A instalação exige confirmação e turno fechado.
           TEXTO
           printf '\nSHA-256 do instalador\n\n' >>notas.md
           cat SHA256SUMS >>notas.md
-          gh release create v0.2.2-piloto.1 "$file" SHA256SUMS -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'Kikas 0.2.2 • Janela própria para Windows x64' --notes-file notas.md
+          gh release create v0.2.3-piloto.1 "$file" SHA256SUMS kikas.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'Kikas 0.2.3 • Atualizações do piloto para Windows x64' --notes-file notas.md

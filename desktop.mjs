@@ -23,6 +23,10 @@ try{
    const caixa=await import('./server.ts')
    for(let i=0;i<240&&!caixa.iniciado()&&!process.exitCode;i++)await esperar(250)
    if(!caixa.iniciado())throw Error('INICIO')
+   const {canal}=await import('./canal.mjs')
+   const updates=canal(pasta)
+   caixa.registrarCanal(updates)
+   void updates.consultar()
    const janela=spawn(join(dir,'kikas-janela.exe'),[],{cwd:dir,stdio:['pipe','ignore','ignore']})
    janela.stdin.on('error',()=>{})
    process.on('kikas-modo',painel=>janela.stdin.write(painel?'painel\n':'login\n'))
@@ -35,8 +39,13 @@ try{
      janela.once('error',reject)
      janela.once('exit',resolve)
     })
-   }finally{await caixa.encerrar()}
+   }finally{updates.parar();await caixa.encerrar()}
    if(resultado!==0||!caixa.janelaPronta)throw Error('WEBVIEW2')
+   if(caixa.instalador){
+    const setup=spawn(caixa.instalador,[],{detached:true,stdio:'ignore',cwd:dirname(caixa.instalador)})
+    await new Promise((ok,erro)=>{setup.once('spawn',ok);setup.once('error',erro)})
+    setup.unref()
+   }
   }
  }else throw Error('MODO')
 }catch(e){
