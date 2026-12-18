@@ -1,6 +1,6 @@
 #![windows_subsystem = "windows"]
 use std::{io::{self,BufRead},thread};
-use tauri::{LogicalSize,Manager,WebviewUrl,WebviewWindowBuilder,WindowEvent};
+use tauri::{LogicalSize,WebviewUrl,WebviewWindowBuilder,WindowEvent};
 
 fn main() {
     tauri::Builder::default()
@@ -31,6 +31,7 @@ fn main() {
             thread::spawn(move || {
                 let mut painel=false;
                 for linha in io::stdin().lock().lines().map_while(Result::ok){
+                    if linha=="fechar" {break}
                     if linha=="painel" && !painel {
                         let _=w.set_resizable(true);
                         let _=w.set_min_size(Some(LogicalSize::new(760.,510.)));

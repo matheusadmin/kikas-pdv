@@ -28,7 +28,7 @@ try{
    process.on('kikas-modo',painel=>janela.stdin.write(painel?'painel\n':'login\n'))
    process.on('kikas-tela',()=>janela.stdin.write('tela\n'))
    process.on('kikas-mostrar',()=>janela.stdin.write('mostrar\n'))
-   process.on('kikas-fechar',()=>janela.stdin.end())
+   process.on('kikas-fechar',()=>janela.stdin.end('fechar\n'))
    let resultado
    try{
     resultado=await new Promise((resolve,reject)=>{

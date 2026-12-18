@@ -25,6 +25,7 @@ export function encerrar(){
  if(!fechar){
   ready=false
   fechar=new Promise<void>((resolve,reject)=>{
+   for(const socket of semPedido)socket.destroy()
    server.close(async()=>{
     try{await run('pg_ctl',['-D',root+'/base','-m','fast','-w','stop']);resolve()}catch(e){reject(e)}
    })
@@ -34,7 +35,10 @@ export function encerrar(){
 }
 export const iniciado=()=>ready
 export let janelaPronta=false
+// Uma conexão especulativa do WebView2 pode ficar sem enviar a primeira requisição.
+const semPedido=new Set<import('node:net').Socket>()
 const server=createServer(async(req,res)=>{
+ semPedido.delete(req.socket)
  const json=(x:any,status=200)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(x))}
  try{
  res.setHeader('Cache-Control','no-store')
@@ -129,6 +133,10 @@ const server=createServer(async(req,res)=>{
  const msg=e.message.match(/KIKAS ([^\n]+)/)?.[1]
  return json({erro:msg||'Operação não confirmada. Verifique o histórico antes de repetir.'},msg?409:500)
  }
+})
+server.on('connection',socket=>{
+ semPedido.add(socket)
+ socket.once('close',()=>semPedido.delete(socket))
 })
 server.on('error',e=>{console.error(e.message);process.exitCode=1})
 server.listen(port,'127.0.0.1',async()=>{

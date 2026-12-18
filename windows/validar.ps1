@@ -126,8 +126,15 @@ Assert-KikasWindow $false
 Invoke-KikasTeste 'entrar' @{nome='Matheus';senha=$senha}
 Invoke-KikasTeste 'janela-pronta' @{}
 Assert-KikasWindow $true
-Invoke-KikasTeste 'encerrar' @{}
-if(!$launcher.WaitForExit(30000)){throw 'O caixa não encerrou'}
+$ociosa=[System.Net.Sockets.TcpClient]::new('127.0.0.1',47103)
+try {
+    Invoke-KikasTeste 'encerrar' @{}
+    if(!$launcher.WaitForExit(30000)){
+        Get-Process 'kikas*','node','postgres' -ErrorAction SilentlyContinue | Select-Object Name,Id,MainWindowTitle | Out-Host
+        if(Test-Path "$piloto\instalacao.log"){Get-Content "$piloto\instalacao.log" -Tail 4}
+        throw 'O caixa não encerrou'
+    }
+} finally { $ociosa.Dispose() }
 Write-Host 'OK NSIS, instalação limpa, inicialização, autenticação, catálogo e encerramento'
 
 $launcher = Start-Process "$piloto\app-0.2.2\Kikas.exe" -PassThru
