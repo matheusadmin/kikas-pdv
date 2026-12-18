@@ -10,10 +10,12 @@ const port=process.env.KIKAS_PGPORT||'55473',data=join(root,'base'),conf=join(ro
 const env={...Object.fromEntries(Object.entries(process.env).filter(([key])=>!/^PG/i.test(key))),PGPORT:port,PGHOST:'127.0.0.1',PGUSER:'kikas_local',PGDATABASE:'postgres',PGPASSFILE:conf,PGCLIENTENCODING:'UTF8',PGCONNECT_TIMEOUT:'4',LC_ALL:'C'}
 export function run(name:string,args:string[],input=''):Promise<string>{
  return new Promise((resolve,reject)=>{
- const sub=spawn(join(bin,name+(win?'.exe':'')),args,{env,windowsHide:true,cwd:root})
+ const inicio=name==='pg_ctl'&&args.includes('start')
+ if(process.env.KIKAS_TRACE==='1')console.log('Executando',name,args.find(x=>['start','stop','status'].includes(x))||'')
+ const sub=spawn(join(bin,name+(win?'.exe':'')),args,{env,windowsHide:true,cwd:root,stdio:inicio?'ignore':'pipe',timeout:['initdb','pg_ctl'].includes(name)?120000:0})
  let out='',err=''
- sub.stdout.setEncoding('utf8').on('data',s=>out+=s);sub.stderr.setEncoding('utf8').on('data',s=>err+=s)
- sub.on('error',reject);sub.stdin.on('error',()=>{});sub.stdin.end(input)
+ sub.stdout?.setEncoding('utf8').on('data',s=>out+=s);sub.stderr?.setEncoding('utf8').on('data',s=>err+=s)
+ sub.on('error',reject);sub.stdin?.on('error',()=>{});sub.stdin?.end(input)
  sub.on('close',code=>code===0?resolve(out.trim()):reject(Object.assign(new Error(err||out||name),{status:code})))
  })
 }

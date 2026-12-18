@@ -1,7 +1,6 @@
 ﻿Unicode true
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
-SetCompressorDictSize 16
+SetCompressor /SOLID zlib
 CRCCheck force
 !include "MUI2.nsh"
 !include "x64.nsh"

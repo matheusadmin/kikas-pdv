@@ -18,7 +18,7 @@ No menu Sistema, consulte as versões pelo navegador com login no GitHub. O impo
 2. Execute Instalar.cmd. O script copia o aplicativo para %LOCALAPPDATA%/KikasPiloto/app-dev-0.2.1 e cria o atalho Kikas - Desenvolvimento. Não instala dependências. Mantenha o terminal aberto. Endereço local http://127.0.0.1:47103/ após a inicialização.
 3. Defina duas senhas diferentes. Entre como Matheus e abra com R$ 100. Venda uma lata por R$ 6, receba R$ 10 e confira R$ 4 de troco. Feche com R$ 106 e deixe R$ 100 para o próximo turno. Reabra o histórico. Entre como Proprietária e registre a conferência.
 4. Para gerar uma cópia com o banco ligado, execute Copia.cmd. Proteja o arquivo .dump em %LOCALAPPDATA%/KikasPiloto/dados. A cópia contém informações de acesso em forma de hashes. Para desligar, saia do perfil, encerre o servidor com Ctrl+C e execute Parar.cmd. Fechar o navegador sozinho não encerra o servidor.
-5. Para remover o piloto após desligar, retire o atalho e a pasta app-0.2.1. Preserve dados e cópias. Nunca envie a pasta dados ao GitHub.
+5. Para remover o piloto após desligar, retire o atalho de desenvolvimento e a pasta app-dev-0.2.1. Preserve dados e cópias. Nunca envie a pasta dados ao GitHub.
 
 ## Desenvolvimento
 
