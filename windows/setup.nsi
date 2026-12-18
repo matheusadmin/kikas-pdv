@@ -4,7 +4,7 @@ SetCompressor /SOLID zlib
 CRCCheck force
 !include "MUI2.nsh"
 !include "x64.nsh"
-!define VERSION "0.2.1"
+!define VERSION "0.2.2"
 !define REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\KikasTreino"
 Name "Kikas • Treinamento ${VERSION}"
 !ifdef NATIVO
@@ -13,7 +13,7 @@ OutFile "${OUT}\Kikas-Setup-${VERSION}.exe"
 OutFile "${OUT}/Kikas-Setup-${VERSION}.exe"
 !endif
 InstallDir "$LOCALAPPDATA\KikasPiloto\app-${VERSION}"
-VIProductVersion "0.2.1.0"
+VIProductVersion "0.2.2.0"
 VIAddVersionKey "ProductName" "Kikas Treinamento"
 VIAddVersionKey "FileDescription" "Instalador do caixa local da Kikas"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -21,7 +21,7 @@ VIAddVersionKey "LegalCopyright" "Kikas Pizzaria e Petiscaria"
 !define MUI_ICON "${ICO}"
 !define MUI_UNICON "${ICO}"
 !define MUI_WELCOMEPAGE_TITLE "Instalar o Kikas no computador"
-!define MUI_WELCOMEPAGE_TEXT "Versão de treinamento para Windows 64 bits. Use somente dados fictícios. Sem emissão fiscal.$\r$\n$\r$\nInclui Node.js e PostgreSQL locais. Não modifica o Ereno.$\r$\n$\r$\nSe já usa o piloto, feche o turno e encerre o programa. Uma cópia da base anterior será verificada antes da atualização."
+!define MUI_WELCOMEPAGE_TEXT "Versão de treinamento para Windows 64 bits. Use somente dados fictícios. Sem emissão fiscal.$\r$\n$\r$\nJanela própria com WebView2. Inclui Node.js e PostgreSQL locais.$\r$\n$\r$\nSe já usa o piloto, feche o turno e encerre o programa. Uma cópia da base anterior será verificada antes da atualização."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Kikas.exe"
@@ -33,6 +33,17 @@ VIAddVersionKey "LegalCopyright" "Kikas Pizzaria e Petiscaria"
 Function .onInit
  ${IfNot} ${RunningX64}
   MessageBox MB_ICONSTOP "É necessário o Windows de 64 bits."
+  Abort
+ ${EndIf}
+ SetRegView 32
+ ReadRegStr $2 HKLM "SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
+ ${If} $2 == ""
+ ${OrIf} $2 == "0.0.0.0"
+  ReadRegStr $2 HKCU "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
+ ${EndIf}
+ ${If} $2 == ""
+ ${OrIf} $2 == "0.0.0.0"
+  MessageBox MB_ICONSTOP "Instale o Microsoft Edge WebView2 Runtime x64 pelo site da Microsoft e abra o instalador novamente." /SD IDOK
   Abort
  ${EndIf}
  StrCpy $INSTDIR "$LOCALAPPDATA\KikasPiloto\app-${VERSION}"

@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 node -e "process.exit(Number(process.versions.node.split('.')[0])>=24?0:1)" || goto requisito
 if not exist "%ProgramFiles%\PostgreSQL\17\bin\pg_ctl.exe" goto requisito
-set "APPK=%LOCALAPPDATA%\KikasPiloto\app-dev-0.2.1"
+set "APPK=%LOCALAPPDATA%\KikasPiloto\app-dev-0.2.2"
 if not exist "%APPK%\public" mkdir "%APPK%\public"
 for %%F in (server.ts db.ts backup.ts parar.ts schema.sql package.json Iniciar.cmd Copia.cmd Parar.cmd README.md) do copy /y "%%F" "%APPK%\" >nul || goto falha
 for %%F in (index.html caixa.js pedidos.js) do copy /y "public\%%F" "%APPK%\public\" >nul || goto falha

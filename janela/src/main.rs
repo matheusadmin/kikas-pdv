@@ -17,12 +17,6 @@ fn main() {
                     match url.path() {
                         "/" | "/index.html" => true,
                         "/__fechar" => {control.exit(0);false},
-                        "/__tela" => {
-                            if let Some(j)=control.get_webview_window("main"){
-                                let _=j.set_fullscreen(!j.is_fullscreen().unwrap_or(false));
-                            }
-                            false
-                        },
                         _ => false
                     }
                 }).build()?;
@@ -36,7 +30,9 @@ fn main() {
             let host=app.handle().clone();
             thread::spawn(move || {
                 for linha in io::stdin().lock().lines().map_while(Result::ok){
-                    if linha=="mostrar" {
+                    if linha=="tela" {
+                        let _=w.set_fullscreen(!w.is_fullscreen().unwrap_or(false));
+                    } else if linha=="mostrar" {
                         let _=w.unminimize();
                         let _=w.show();
                         let _=w.set_focus();

@@ -25,6 +25,16 @@ $stage = Join-Path $base 'stage'
 New-Item -ItemType Directory -Path $stage | Out-Null
 Copy-Item -Recurse -Path "$base\pgsql", 'public', 'node_modules' -Destination $stage
 Copy-Item -Path $node, '*.ts', 'atualizar.mjs', 'manutencao.mjs', 'desktop.mjs', 'schema.sql', 'package.json', 'README.md' -Destination $stage
+Copy-Item -Path 'janela\target\debug\kikas-janela.exe', 'windows\LICENCA-PostgreSQL.txt' -Destination $stage
+$lic = Join-Path $base 'licencas'
+New-Item -ItemType Directory -Path $lic | Out-Null
+$pacote = npm.cmd pack node-linux-x64@24.24.0 --pack-destination $base --ignore-scripts --silent
+$tar = Join-Path $base $pacote
+if ((Get-FileHash -LiteralPath $tar).Hash -ne '8a6cee38d46f52e673962ecf1c941e0a109dc083899f917d05f78ad0aa98e6a6'){throw 'Pacote de licenças inválido'}
+tar.exe -xf $tar -C $lic package/LICENSE
+Copy-Item "$lic\package\LICENSE" "$stage\LICENCA-Node.txt"
+tar.exe -xf "$base\embedded-postgres-windows-x64-17.12.0-beta.19.tgz" -C $lic package/LICENSE.md
+Copy-Item "$lic\package\LICENSE.md" "$stage\LICENCA-Embedded.txt"
 $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
 if (!(Test-Path $nsis)) {
     $arq = (npm.cmd pack '@ohos-ports/nsis-bin@3.0.4-beta.0' --pack-destination $base --ignore-scripts --silent | Select-Object -Last 1)
@@ -36,15 +46,24 @@ if (!(Test-Path $nsis)) {
 foreach($script in 'launcher','setup'){
     & $nsis /V2 /DNATIVO "/DICO=$PWD\windows\kikas.ico" "/DOUT=$base" "/DSTAGE=$stage" "windows\$script.nsi"
 }
-$instalador = Start-Process "$base\Kikas-Setup-0.2.1.exe" -ArgumentList '/S' -PassThru
+$webkey = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+if (!(Test-Path "HKLM:\SOFTWARE\WOW6432Node\$webkey") -and !(Test-Path "HKCU:\SOFTWARE\$webkey")){
+    $bootstrap = Join-Path $base 'WebViewSetup.exe'
+    Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $bootstrap
+    $assinatura = Get-AuthenticodeSignature $bootstrap
+    if ($assinatura.Status -ne 'Valid' -or $assinatura.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,'){throw 'Assinatura inválida do WebView2'}
+    $web = Start-Process $bootstrap -ArgumentList '/silent','/install' -PassThru -Wait
+    if($web.ExitCode -ne 0){throw 'Falha ao instalar WebView2 no executor descartável'}
+}
+$instalador = Start-Process "$base\Kikas-Setup-0.2.2.exe" -ArgumentList '/S' -PassThru
 $piloto = "$env:LOCALAPPDATA\KikasPiloto"
 if (!$instalador.WaitForExit(60000) -or $instalador.ExitCode -ne 0) {
     if(Test-Path "$piloto\instalacao.log"){Get-Content "$piloto\instalacao.log" -Tail 3}
     throw 'Instalação falhou'
 }
 if (!(Test-Path "$piloto\dados\base\PG_VERSION")) {throw 'Base ausente'}
-if (!(Test-Path "$piloto\app-0.2.1\desinstalar.exe")) {throw 'Desinstalador ausente'}
-$launcher = Start-Process "$piloto\app-0.2.1\Kikas.exe" -PassThru
+if (!(Test-Path "$piloto\app-0.2.2\desinstalar.exe")) {throw 'Desinstalador ausente'}
+$launcher = Start-Process "$piloto\app-0.2.2\Kikas.exe" -PassThru
 $origem='http://127.0.0.1:47103'
 function Invoke-KikasTeste([string]$rota, [hashtable]$dados) {
     Invoke-RestMethod -Uri "$origem/$rota" -Method Post -ContentType 'application/json' -Headers @{Origin=$origem} -Body ($dados | ConvertTo-Json -Compress) -WebSession $sessao -TimeoutSec 8
@@ -55,6 +74,23 @@ for($i=0;$i -lt 30;$i++){
     try { if((Invoke-KikasTeste 'inicio' @{}).instalado){break} } catch {continue}
 }
 if($i -eq 30){throw 'Servidor local indisponível'}
+function Test-Janela {
+    for($i=0;$i -lt 40;$i++){
+        $janelas = @(Get-Process -Name 'kikas-janela' -ErrorAction SilentlyContinue)
+        if ($janelas.Count -eq 1 -and $janelas[0].MainWindowHandle -ne 0 -and $janelas[0].MainWindowTitle -match 'Kikas' -and (Invoke-KikasTeste 'inicio' @{}).janelaPronta){
+            Write-Host 'OK janela própria visível, WebView2 e tela carregada.'
+            return
+        }
+        Start-Sleep 1
+    }
+    if(Test-Path "$piloto\instalacao.log"){Get-Content "$piloto\instalacao.log" -Tail 4}
+    Get-Process 'kikas*' -ErrorAction SilentlyContinue | Select-Object Name,MainWindowHandle,MainWindowTitle
+    throw 'Janela nativa não confirmada'
+}
+Test-Janela
+$segunda=Start-Process "$piloto\app-0.2.2\Kikas.exe" -PassThru
+if(!$segunda.WaitForExit(15000)){throw 'Segunda instância não encerrou'}
+Test-Janela
 $senha=[guid]::NewGuid().ToString()
 Invoke-KikasTeste 'configurar' @{a=$senha;b=[guid]::NewGuid().ToString()}
 Invoke-KikasTeste 'entrar' @{nome='Matheus';senha=$senha}
@@ -62,3 +98,12 @@ if((Invoke-KikasTeste 'estado' @{}).catalogo.Count -ne 7){throw 'Catálogo incor
 Invoke-KikasTeste 'encerrar' @{}
 if(!$launcher.WaitForExit(30000)){throw 'O caixa não encerrou'}
 Write-Host 'OK NSIS, instalação limpa, inicialização, autenticação, catálogo e encerramento'
+
+$launcher = Start-Process "$piloto\app-0.2.2\Kikas.exe" -PassThru
+Test-Janela
+if(!(Get-Process -Name 'kikas-janela').CloseMainWindow()){throw 'O X da janela não respondeu'}
+if(!$launcher.WaitForExit(30000)){throw 'Falha ao fechar pelo X'}
+if(Test-Path "$piloto\dados\base\postmaster.pid"){throw 'Banco não encerrou'}
+Write-Host 'OK reabertura, janela única e encerramento pelo X'
+Copy-Item "$base\Kikas-Setup-0.2.2.exe" .
+Get-FileHash Kikas-Setup-0.2.2.exe

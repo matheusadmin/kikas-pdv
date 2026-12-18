@@ -16,21 +16,29 @@ try{
   const {manter}=await import('./manutencao.mjs')
   await manter(modo)
  }else if(modo==='abrir'){
-  const url='http://127.0.0.1:47103/'
-  const disponivel=async()=>{
+  process.env.KIKAS_JANELA='1'
+  const url='http://127.0.0.1:47103'
+  const outra=await fetch(url+'/mostrar',{method:'POST',headers:{origin:url,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(1200)}).then(r=>r.ok).catch(()=>false)
+  if(!outra){
+   const caixa=await import('./server.ts')
+   for(let i=0;i<240&&!caixa.iniciado()&&!process.exitCode;i++)await esperar(250)
+   if(!caixa.iniciado())throw Error('INICIO')
+   const janela=spawn(join(dir,'kikas-janela.exe'),[],{cwd:dir,stdio:['pipe','ignore','ignore']})
+   janela.stdin.on('error',()=>{})
+   process.on('kikas-tela',()=>janela.stdin.write('tela\n'))
+   process.on('kikas-mostrar',()=>janela.stdin.write('mostrar\n'))
+   process.on('kikas-fechar',()=>janela.stdin.end())
+   let resultado
    try{
-    const r=await fetch(url+'inicio',{method:'POST',headers:{origin:url.slice(0,-1),'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(1500)})
-    return r.ok&&(await r.json()).instalado===true
-   }catch{return false}
+    resultado=await new Promise((resolve,reject)=>{
+     janela.once('error',reject)
+     janela.once('exit',resolve)
+    })
+   }finally{await caixa.encerrar()}
+   if(resultado!==0||!caixa.janelaPronta)throw Error('WEBVIEW2')
   }
-  if(!await disponivel()){
-   await import('./server.ts')
-   for(let i=0;i<60&&!process.exitCode;i++){await esperar(400);if(await disponivel())break}
-   if(!await disponivel())throw Error('INICIO')
-  }
-  spawn(join(process.env.SystemRoot,'explorer.exe'),[url],{windowsHide:true,stdio:'ignore'}).unref()
  }else throw Error('MODO')
 }catch(e){
  appendFileSync(join(pasta,'instalacao.log'),new Date().toISOString()+' '+modo+' '+String(e.message).split('\n')[0].slice(0,200)+'\n')
- process.exit(e.message==='EM_USO'?21:e.message==='TURNO_ABERTO'?22:e.message==='SEM_CHAVE'?24:23)
+ process.exit(e.message==='WEBVIEW2'?25:e.message==='EM_USO'?21:e.message==='TURNO_ABERTO'?22:e.message==='SEM_CHAVE'?24:23)
 }

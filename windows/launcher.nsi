@@ -36,6 +36,9 @@ Section
   nsExec::Exec '"$EXEDIR\node.exe" "$EXEDIR\desktop.mjs" abrir'
   Pop $0
   StrCmp $0 0 fim
+  StrCmp $0 25 0 erro
+  MessageBox MB_ICONSTOP "A janela não abriu. Verifique se o Microsoft Edge WebView2 Runtime x64 está instalado e tente novamente."
+  Goto fim
   erro:
   MessageBox MB_ICONSTOP "Não foi possível concluir. Para copiar, encerre o programa pelo menu Sistema. Consulte instalacao.log na pasta KikasPiloto."
  ${EndIf}

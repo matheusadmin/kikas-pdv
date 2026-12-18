@@ -20,6 +20,20 @@ function validate(p:any){
  if(p.acao==='fechar')requireOk(num(p.manter))
  if(p.acao==='venda')requireOk(num(p.total)&&Array.isArray(p.itens)&&p.itens.length>0&&p.itens.length<=4&&p.itens.every((x:any)=>num(x.id)&&x.id>=1&&x.id<=4&&num(x.q))&&new Set(p.itens.map((x:any)=>x.id)).size===p.itens.length)
 }
+let fechar:Promise<void>|undefined
+export function encerrar(){
+ if(!fechar){
+  ready=false
+  fechar=new Promise<void>((resolve,reject)=>{
+   server.close(async()=>{
+    try{await run('pg_ctl',['-D',root+'/base','-m','fast','-w','stop']);resolve()}catch(e){reject(e)}
+   })
+  })
+ }
+ return fechar
+}
+export const iniciado=()=>ready
+export let janelaPronta=false
 const server=createServer(async(req,res)=>{
  const json=(x:any,status=200)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(x))}
  try{
@@ -33,7 +47,12 @@ const server=createServer(async(req,res)=>{
  let raw='';req.setEncoding('utf8');for await(const buf of req){raw+=buf;if(raw.length>12000)return json({},413)}
  const p=JSON.parse(raw),sid=(req.headers.cookie||'').match(/(?:^|; )kikas=([a-f0-9]+)/)?.[1]||'',user=sessions.get(sid)
  const setup=async()=>await sql('SELECT count(*) FROM operador;')==='0'
- if(path==='/inicio')return json({instalado:process.env.KIKAS_INSTALADO==='1',novo:await setup(),nome:user&&user.exp>Date.now()?user.nome:null})
+ if(process.env.KIKAS_JANELA==='1'){
+  if(path==='/tela'){process.emit('kikas-tela' as any);return json({ok:true})}
+  if(path==='/mostrar'){process.emit('kikas-mostrar' as any);return json({ok:true})}
+  if(path==='/janela-pronta'){janelaPronta=true;return json({ok:true})}
+ }
+ if(path==='/inicio')return json({janelaPronta,nativa:process.env.KIKAS_JANELA==='1',instalado:process.env.KIKAS_INSTALADO==='1',novo:await setup(),nome:user&&user.exp>Date.now()?user.nome:null})
  if(path==='/configurar'){
  requireOk(await setup()&&[p.a,p.b].every(x=>typeof x==='string'&&x.length>=8&&x.length<=100)&&p.a!==p.b,'Use duas senhas diferentes de 8 a 100 caracteres.')
  await sql("INSERT INTO operador VALUES ('Matheus','"+hash(p.a)+"'),('Proprietária','"+hash(p.b)+"');")
@@ -56,11 +75,8 @@ const server=createServer(async(req,res)=>{
  user.exp=Date.now()+1800000
  if(path==='/encerrar'&&process.env.KIKAS_INSTALADO==='1'){
   requireOk(user.nome==='Matheus')
-  ready=false
   json({ok:true})
-  server.close(async()=>{
-   try{await run('pg_ctl',['-D',root+'/base','-m','fast','-w','stop'])}catch{process.exitCode=1}
-  })
+  void encerrar().catch(()=>{process.exitCode=1}).finally(()=>process.emit('kikas-fechar' as any))
   return
  }
  if(path==='/sair'){sessions.delete(sid);return json({ok:true})}

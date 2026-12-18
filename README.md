@@ -1,24 +1,24 @@
-# Kikas • Caixa local 0.2.1
+# Kikas • Caixa local 0.2.2
 
-Piloto para treinamento em um computador. Use somente dados e senhas fictícios. Mantenha o Ereno para a operação real. Sem emissão fiscal, integração com máquinas, impressora de cozinha, rede de garçons ou estoque. Preços simulados. Sem IA ou SaaS.
+Piloto para treinamento em um computador. Use somente dados e senhas fictícios. Não use em vendas reais. Sem emissão fiscal, integração com máquinas, impressora de cozinha, rede de garçons ou estoque. Preços simulados. Sem IA ou SaaS.
 
 ## Instalador Windows x64
 
-Kikas-Setup-0.2.1.exe é o piloto de treinamento. Inclui Node.js 24.24.0 e PostgreSQL 17.12 empacotado por embedded-postgres. Requer Windows de 64 bits com as bibliotecas Microsoft Visual C++ x64. O instalador ainda não tem certificado Authenticode. Não desative proteções do Windows. Valide primeiro em ambiente de testes.
+Kikas-Setup-0.2.2.exe é o piloto de treinamento. Inclui Node.js 24.24.0 e PostgreSQL 17.12 empacotado por embedded-postgres. Requer Windows de 64 bits com as bibliotecas Microsoft Visual C++ x64 e o Microsoft Edge WebView2 Runtime. O instalador ainda não tem certificado Authenticode. Não desative proteções do Windows. Valide primeiro em ambiente de testes.
 
-Use uma conta comum. Se já instalou a versão 0.2.0, feche o turno, faça a cópia e pare a versão anterior antes de prosseguir. Não volte a executar a versão antiga sobre a base atualizada. A instalação usa %LOCALAPPDATA%/KikasPiloto/app-0.2.1. Dados e cópias ficam separados em dados e copias. Não envie essas pastas para o GitHub. Cada cópia inclui o acesso ao banco e exige armazenamento restrito.
+Use uma conta comum. Se já instalou a versão 0.2.0 ou 0.2.1, feche o turno, faça a cópia e pare a versão anterior antes de prosseguir. Não volte a executar a versão antiga sobre a base atualizada. A instalação usa %LOCALAPPDATA%/KikasPiloto/app-0.2.2. Dados e cópias ficam separados em dados e copias. Não envie essas pastas para o GitHub. Cada cópia inclui o acesso ao banco e exige armazenamento restrito.
 
-Use o atalho Kikas - Treinamento. Para sair completamente entre como Matheus e escolha Sistema → Encerrar programa. Fechar o navegador não encerra o servidor. Use Cópia de segurança no menu Iniciar com o programa encerrado. A cópia física fica no mesmo disco. Guarde uma segunda cópia protegida em outro dispositivo. A desinstalação pelo Windows mantém a base e as cópias.
+Use o atalho Kikas - Treinamento. A janela própria do Kikas abre maximizada. Use F11 para alternar a tela cheia. Feche pelo X ou pelo menu Sistema → Encerrar programa. O X tenta salvar o rascunho ativo. O turno continua aberto se não tiver sido fechado. Para retornar à janela minimizada, abra o mesmo atalho novamente. Use Cópia de segurança no menu Iniciar com o programa encerrado. A cópia física fica no mesmo disco. Guarde uma segunda cópia protegida em outro dispositivo. A desinstalação pelo Windows mantém a base e as cópias.
 
-No menu Sistema, consulte as versões pelo navegador com login no GitHub. O importador Atualizar Kikas do menu Iniciar verifica um manifesto assinado e o instalador local. Nenhuma chave de assinatura definitiva foi provisionada. O importador permanece bloqueado sem ela. A versão 0.2.1 não baixa nem instala atualizações automaticamente. Nunca aceite uma chave junto de um pacote recebido. A manutenção deve distribuir a chave pública por canal independente.
+No menu Sistema, consulte as versões pelo navegador com login no GitHub. O importador Atualizar Kikas do menu Iniciar verifica um manifesto assinado e o instalador local. Nenhuma chave de assinatura definitiva foi provisionada. O importador permanece bloqueado sem ela. A versão 0.2.2 não baixa nem instala atualizações automaticamente. Nunca aceite uma chave junto de um pacote recebido. A manutenção deve distribuir a chave pública por canal independente.
 
 ## Alternativa de desenvolvimento com scripts Windows
 
 1. Extraia o ZIP em uma pasta e abra a pasta do projeto. Use uma conta comum do Windows. O piloto requer Node.js 24 ou superior no PATH e as ferramentas completas do PostgreSQL 17 em Program Files/PostgreSQL/17/bin. Se faltarem, interrompa o teste. Não reconfigure a instalação da loja.
-2. Execute Instalar.cmd. O script copia o aplicativo para %LOCALAPPDATA%/KikasPiloto/app-dev-0.2.1 e cria o atalho Kikas - Desenvolvimento. Não instala dependências. Mantenha o terminal aberto. Endereço local http://127.0.0.1:47103/ após a inicialização.
+2. Execute Instalar.cmd. O script copia o aplicativo para %LOCALAPPDATA%/KikasPiloto/app-dev-0.2.2 e cria o atalho Kikas - Desenvolvimento. Não instala dependências. Mantenha o terminal aberto. Endereço local http://127.0.0.1:47103/ após a inicialização.
 3. Defina duas senhas diferentes. Entre como Matheus e abra com R$ 100. Venda uma lata por R$ 6, receba R$ 10 e confira R$ 4 de troco. Feche com R$ 106 e deixe R$ 100 para o próximo turno. Reabra o histórico. Entre como Proprietária e registre a conferência.
 4. Para gerar uma cópia com o banco ligado, execute Copia.cmd. Proteja o arquivo .dump em %LOCALAPPDATA%/KikasPiloto/dados. A cópia contém informações de acesso em forma de hashes. Para desligar, saia do perfil, encerre o servidor com Ctrl+C e execute Parar.cmd. Fechar o navegador sozinho não encerra o servidor.
-5. Para remover o piloto após desligar, retire o atalho de desenvolvimento e a pasta app-dev-0.2.1. Preserve dados e cópias. Nunca envie a pasta dados ao GitHub.
+5. Para remover o piloto após desligar, retire o atalho de desenvolvimento e a pasta app-dev-0.2.2. Preserve dados e cópias. Nunca envie a pasta dados ao GitHub.
 
 ## Desenvolvimento
 
