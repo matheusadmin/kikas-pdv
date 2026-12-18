@@ -56,15 +56,15 @@ if (!(Test-Path "HKLM:\SOFTWARE\WOW6432Node\$webkey") -and !(Test-Path "HKCU:\SO
     $web = Start-Process $bootstrap -ArgumentList '/silent','/install' -PassThru -Wait
     if($web.ExitCode -ne 0){throw 'Falha ao instalar WebView2 no executor descartável'}
 }
-$instalador = Start-Process "$base\Kikas-Setup-0.2.3.exe" -ArgumentList '/S' -PassThru
+$instalador = Start-Process "$base\Kikas-Setup-0.2.4.exe" -ArgumentList '/S' -PassThru
 $piloto = "$env:LOCALAPPDATA\KikasPiloto"
 if (!$instalador.WaitForExit(60000) -or $instalador.ExitCode -ne 0) {
     if(Test-Path "$piloto\instalacao.log"){Get-Content "$piloto\instalacao.log" -Tail 3}
     throw 'Instalação falhou'
 }
 if (!(Test-Path "$piloto\dados\base\PG_VERSION")) {throw 'Base ausente'}
-if (!(Test-Path "$piloto\app-0.2.3\desinstalar.exe")) {throw 'Desinstalador ausente'}
-$launcher = Start-Process "$piloto\app-0.2.3\Kikas.exe" -PassThru
+if (!(Test-Path "$piloto\app-0.2.4\desinstalar.exe")) {throw 'Desinstalador ausente'}
+$launcher = Start-Process "$piloto\app-0.2.4\Kikas.exe" -PassThru
 $origem='http://127.0.0.1:47103'
 function Invoke-KikasTeste([string]$rota, [hashtable]$dados) {
     Invoke-RestMethod -Uri "$origem/$rota" -Method Post -ContentType 'application/json' -Headers @{Origin=$origem} -Body ($dados | ConvertTo-Json -Compress) -WebSession $sessao -TimeoutSec 8
@@ -112,7 +112,7 @@ function Assert-KikasWindow([bool]$painel) {
     throw "Janela fora do tamanho esperado, painel=$painel client=$($r.right)x$($r.bottom)"
 }
 Assert-KikasWindow $false
-$segunda=Start-Process "$piloto\app-0.2.3\Kikas.exe" -PassThru
+$segunda=Start-Process "$piloto\app-0.2.4\Kikas.exe" -PassThru
 if(!$segunda.WaitForExit(15000)){throw 'Segunda instância não encerrou'}
 Test-Janela
 $senha=[guid]::NewGuid().ToString()
@@ -139,11 +139,11 @@ try {
 } finally { $ociosa.Dispose() }
 Write-Host 'OK NSIS, instalação limpa, inicialização, autenticação, catálogo e encerramento'
 
-$launcher = Start-Process "$piloto\app-0.2.3\Kikas.exe" -PassThru
+$launcher = Start-Process "$piloto\app-0.2.4\Kikas.exe" -PassThru
 Test-Janela
 if(!(Get-Process -Name 'kikas-janela').CloseMainWindow()){throw 'O X da janela não respondeu'}
 if(!$launcher.WaitForExit(30000)){throw 'Falha ao fechar pelo X'}
 if(Test-Path "$piloto\dados\base\postmaster.pid"){throw 'Banco não encerrou'}
 Write-Host 'OK reabertura, janela única e encerramento pelo X'
-Copy-Item "$base\Kikas-Setup-0.2.3.exe" .
-Get-FileHash Kikas-Setup-0.2.3.exe
+Copy-Item "$base\Kikas-Setup-0.2.4.exe" .
+Get-FileHash Kikas-Setup-0.2.4.exe

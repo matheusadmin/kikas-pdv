@@ -37,16 +37,16 @@ jobs:
         run: node windows/assinar.mjs
       - uses: actions/upload-artifact@v4
         with:
-          name: instalador-023
+          name: instalador-024
           path: |
-            Kikas-Setup-0.2.3.exe
+            Kikas-Setup-0.2.4.exe
             kikas.json
           if-no-files-found: error
           retention-days: 1
   treinamento:
     needs: piloto
     name: Kikas win64 ${{ needs.piloto.outputs.publica }}
-    if: github.repository == 'matheusadmin/kikas-pdv' && github.ref == 'refs/heads/main' && github.event.repository.private == true && github.event.head_commit.message == 'Kikas 0.2.3 • Publicar piloto com atualizador'
+    if: github.repository == 'matheusadmin/kikas-pdv' && github.ref == 'refs/heads/main' && github.event.repository.private == true && github.event.head_commit.message == 'Kikas 0.2.4 • Publicar piloto com atualizador'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -54,22 +54,22 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: instalador-023
+          name: instalador-024
       - name: Registrar o mesmo instalador validado como pré-versão privada
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          file=Kikas-Setup-0.2.3.exe
+          file=Kikas-Setup-0.2.4.exe
           test -f "$file"
           sha256sum "$file" > SHA256SUMS
           cat >notas.md <<'TEXTO'
           Piloto de treinamento para Windows x64 com janela própria, Tauri e WebView2. Use F11 para tela cheia. O X encerra o programa e preserva o turno.
 
-          Baixe Kikas-Setup-0.2.3.exe. Se já usa o Kikas, feche o turno e encerre pelo menu Sistema antes de instalar. Não desinstale a versão anterior primeiro. Requer WebView2 Runtime e Microsoft Visual C++ x64. O instalador ainda não tem assinatura Authenticode. Não desative proteções do Windows.
+          Na versão 0.2.3, entre como Matheus e consulte Sistema. Para instalação manual, baixe Kikas-Setup-0.2.4.exe. Se já usa o Kikas, feche o turno e encerre pelo menu Sistema antes de instalar. Não desinstale a versão anterior primeiro. Requer WebView2 Runtime e Microsoft Visual C++ x64. O instalador ainda não tem assinatura Authenticode. Não desative proteções do Windows.
 
-          Somente dados fictícios. Sem emissão fiscal. Login compacto, atendimentos separados e busca automática de versões futuras via GitHub CLI autenticado. A instalação exige confirmação e turno fechado.
+          Somente dados fictícios. Sem emissão fiscal. Progresso do download, conferência do tamanho e busca automática de versões futuras via GitHub CLI autenticado. A instalação exige confirmação e turno fechado.
           TEXTO
           printf '\nSHA-256 do instalador\n\n' >>notas.md
           cat SHA256SUMS >>notas.md
-          gh release create v0.2.3-piloto.1 "$file" SHA256SUMS kikas.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'Kikas 0.2.3 • Atualizações do piloto para Windows x64' --notes-file notas.md
+          gh release create v0.2.4-piloto.1 "$file" SHA256SUMS kikas.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'Kikas 0.2.4 • Atualizações do piloto para Windows x64' --notes-file notas.md

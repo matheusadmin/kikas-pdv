@@ -4,7 +4,7 @@ SetCompressor /SOLID zlib
 CRCCheck force
 !include "MUI2.nsh"
 !include "x64.nsh"
-!define VERSION "0.2.3"
+!define VERSION "0.2.4"
 !define REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\KikasTreino"
 Name "Kikas • Treinamento ${VERSION}"
 !ifdef NATIVO
@@ -13,7 +13,7 @@ OutFile "${OUT}\Kikas-Setup-${VERSION}.exe"
 OutFile "${OUT}/Kikas-Setup-${VERSION}.exe"
 !endif
 InstallDir "$LOCALAPPDATA\KikasPiloto\app-${VERSION}"
-VIProductVersion "0.2.3.0"
+VIProductVersion "0.2.4.0"
 VIAddVersionKey "ProductName" "Kikas Treinamento"
 VIAddVersionKey "FileDescription" "Instalador do caixa local da Kikas"
 VIAddVersionKey "FileVersion" "${VERSION}"

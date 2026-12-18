@@ -22,7 +22,7 @@ export function verificar(m,run,jobs){
  exigir(key.asymmetricKeyType==='ed25519'&&/^[a-f0-9]{64}$/.test(m.sha256)&&
   verify(null,Buffer.from(['Kikas-Piloto-win64',m.versao,m.sha256,m.run,m.commit,''].join('\n')),key,Buffer.from(m.assinatura,'base64')))
 }
-async function github(rota,signal,arquivo){
+async function github(rota,signal,arquivo,progresso){
  const gh=join(process.env.ProgramW6432||process.env.ProgramFiles||'C:\\Program Files','GitHub CLI','gh.exe')
  if(!existsSync(gh))throw Error('CLI')
  const env={...process.env,GH_PROMPT_DISABLED:'1',GH_NO_UPDATE_NOTIFIER:'1',GH_NO_EXTENSION_UPDATE_NOTIFIER:'1'}
@@ -37,6 +37,7 @@ async function github(rota,signal,arquivo){
   for await(const chunk of stream){
    n+=chunk.length
    exigir(n<=(arquivo?400000000:2000000))
+   progresso?.(n)
    yield chunk
   }
  }
@@ -48,9 +49,15 @@ async function github(rota,signal,arquivo){
   return arquivo?null:JSON.parse(Buffer.concat(partes).toString('utf8'))
  }finally{if(child.exitCode===null)child.kill()}
 }
-async function confere(path,hash){
+async function confere(path,hash,tamanho){
  const h=createHash('sha256')
- for await(const parte of createReadStream(path))h.update(parte)
+ let total=0
+ for await(const parte of createReadStream(path)){
+  total+=parte.length
+  if(total>tamanho)return false
+  h.update(parte)
+ }
+ if(total!==tamanho)return false
  return h.digest('hex')===hash
 }
 export function canal(pasta,api=github){
@@ -60,7 +67,7 @@ export function canal(pasta,api=github){
  async function consultar(){
   if(ativo||instalando||pacote)return status()
   ativo=new AbortController()
-  const get=(r,f)=>api(r,ativo.signal,f)
+  const get=(r,f,progresso)=>api(r,ativo.signal,f,progresso)
   estado={fase:'consultando'}
   let parcial
   try{
@@ -80,16 +87,21 @@ export function canal(pasta,api=github){
    const run=await get(rota)
    verificar(m,run,(await get(rota+'/jobs')).jobs)
    const nome='Kikas-Setup-'+r.v+'.exe',url=asset(nome,400000000)
-   estado={fase:'baixando',versao:r.v}
+   const tamanho=r.assets.find(a=>a.name===nome).size
+   exigir(Number.isSafeInteger(tamanho))
+   estado={fase:'baixando',versao:r.v,percentual:0}
    await mkdir(dir,{recursive:true})
    const destino=join(dir,nome)
-   if(!existsSync(destino)||!await confere(destino,m.sha256)){
+   if(!existsSync(destino)||!await confere(destino,m.sha256,tamanho)){
     parcial=join(dir,crypto.randomUUID()+'.part')
-    await get(url,parcial)
-    exigir(await confere(parcial,m.sha256))
+    await get(url,parcial,n=>{
+     exigir(n<=tamanho)
+     estado.percentual=Math.min(99,Math.floor(n*100/tamanho))
+    })
+    exigir(await confere(parcial,m.sha256,tamanho))
     await rename(parcial,destino)
    }
-   pacote={nome,destino,hash:m.sha256}
+   pacote={nome,destino,tamanho,hash:m.sha256}
    estado={fase:'pronta',versao:r.v}
   }catch(e){estado={fase:e.message==='CLI'?'cli':e.message==='INVALIDA'?'invalida':'indisponivel'}}
   finally{if(parcial)await rm(parcial,{force:true}).catch(()=>{});ativo=null}
@@ -104,7 +116,7 @@ export function canal(pasta,api=github){
    temp=await mkdtemp(join(tmpdir(),'Kikas-'))
    const exe=join(temp,p.nome)
    await pipeline(createReadStream(p.destino),createWriteStream(exe,{flags:'wx'}))
-   exigir(await confere(exe,p.hash))
+   exigir(await confere(exe,p.hash,p.tamanho))
    return exe
   }catch(e){
    if(temp)await rm(temp,{force:true,recursive:true}).catch(()=>{})
