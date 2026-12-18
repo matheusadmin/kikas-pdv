@@ -49,6 +49,8 @@ try {
     Set-Content -LiteralPath $conta -Encoding utf8NoBOM -Value "github.com:`n    user: github-actions[bot]`n    oauth_token: $env:GH_TOKEN"
     Remove-Item Env:GH_TOKEN
     & $gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/50363276492" --jq '.conclusion'
+    $reserva=Join-Path $base 'sessao-temporaria.yml'
+    Move-Item -LiteralPath $conta -Destination $reserva
     $inst=Start-Process $exe -ArgumentList '/S' -PassThru
     if(!$inst.WaitForExit(90000) -or $inst.ExitCode -ne 0){throw 'Falha na instalação inicial'}
     $app=Start-Process "$piloto\app-0.2.3\Kikas.exe" -PassThru
@@ -56,8 +58,19 @@ try {
     $senha=[guid]::NewGuid().ToString()
     Invoke-KikasTeste 'configurar' @{a=$senha;b=[guid]::NewGuid().ToString()} | Out-Null
     Invoke-KikasTeste 'entrar' @{nome='Matheus';senha=$senha} | Out-Null
+    Wait-Versao 'indisponivel'
+    if(Test-Path "$piloto\atualizacoes\Kikas-Setup-0.2.4.exe"){throw 'Pacote inesperado sem sessão'}
+    Write-Host 'OK sem sessão do GitHub CLI, consulta indisponível e login local ativo'
+    Invoke-KikasTeste 'consultar' @{} | Out-Null
+    Wait-Versao 'indisponivel'
+    Write-Host 'OK verificar novamente sem autenticação mantém o aviso'
     $id=(Invoke-KikasTeste 'salvar' @{acao='abrir';valor=10000;anterior=0;motivo='';chave=[guid]::NewGuid().ToString()}).turno
     Invoke-KikasTeste 'salvar' @{acao='venda';turno=$id;versao=0;itens=@(@{id=2;q=1});total=600;valor=1000;motivo='';chave=[guid]::NewGuid().ToString()} | Out-Null
+    if((Invoke-KikasTeste 'estado' @{}).turnos[0].saldo -ne 10600){throw 'Caixa local sem sessão falhou'}
+    Write-Host 'OK venda e caixa local sem conexão ao GitHub'
+    Move-Item -LiteralPath $reserva -Destination $conta
+    Invoke-KikasTeste 'consultar' @{} | Out-Null
+    Write-Host 'OK nova consulta na mesma instância após autenticação do CLI'
     if((Wait-Versao 'pronta') -ne '0.2.4'){throw 'Versão diferente'}
     $hash=(Get-FileHash "$piloto\atualizacoes\Kikas-Setup-0.2.4.exe").Hash
     Write-Host "Arquivo baixado pelo Kikas $hash"
@@ -104,5 +117,6 @@ public static class KikasWizard {
     Invoke-KikasTeste 'encerrar' @{} | Out-Null
     Write-Host 'OK atualização real 0.2.3 para 0.2.4, cópia, reabertura, autenticação e saldo R$ 106,00 com uma venda'
 } finally {
+    if($reserva){Remove-Item -LiteralPath $reserva -Force -ErrorAction SilentlyContinue}
     Remove-Item -LiteralPath $conta -Force -ErrorAction SilentlyContinue
 }
