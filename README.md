@@ -1,18 +1,28 @@
-# Kikas • Caixa local 0.2.0
+# Kikas • Caixa local 0.2.1
 
 Piloto para treinamento em um computador. Use somente dados e senhas fictícios. Mantenha o Ereno para a operação real. Sem emissão fiscal, integração com máquinas, impressora de cozinha, rede de garçons ou estoque. Preços simulados. Sem IA ou SaaS.
 
-## Windows
+## Instalador Windows x64
+
+Kikas-Setup-0.2.1.exe é o piloto de treinamento. Inclui Node.js 24.24.0 e PostgreSQL 17.12 empacotado por embedded-postgres. Requer Windows de 64 bits com as bibliotecas Microsoft Visual C++ x64. O instalador ainda não tem certificado Authenticode. Não desative proteções do Windows. Valide primeiro em ambiente de testes.
+
+Use uma conta comum. Se já instalou a versão 0.2.0, feche o turno, faça a cópia e pare a versão anterior antes de prosseguir. Não volte a executar a versão antiga sobre a base atualizada. A instalação usa %LOCALAPPDATA%/KikasPiloto/app-0.2.1. Dados e cópias ficam separados em dados e copias. Não envie essas pastas para o GitHub. Cada cópia inclui o acesso ao banco e exige armazenamento restrito.
+
+Use o atalho Kikas - Treinamento. Para sair completamente entre como Matheus e escolha Sistema → Encerrar programa. Fechar o navegador não encerra o servidor. Use Cópia de segurança no menu Iniciar com o programa encerrado. A cópia física fica no mesmo disco. Guarde uma segunda cópia protegida em outro dispositivo. A desinstalação pelo Windows mantém a base e as cópias.
+
+No menu Sistema, consulte as versões pelo navegador com login no GitHub. O importador Atualizar Kikas do menu Iniciar verifica um manifesto assinado e o instalador local. Nenhuma chave de assinatura definitiva foi provisionada. O importador permanece bloqueado sem ela. A versão 0.2.1 não baixa nem instala atualizações automaticamente. Nunca aceite uma chave junto de um pacote recebido. A manutenção deve distribuir a chave pública por canal independente.
+
+## Alternativa de desenvolvimento com scripts Windows
 
 1. Extraia o ZIP em uma pasta e abra a pasta do projeto. Use uma conta comum do Windows. O piloto requer Node.js 24 ou superior no PATH e as ferramentas completas do PostgreSQL 17 em Program Files/PostgreSQL/17/bin. Se faltarem, interrompa o teste. Não reconfigure a instalação da loja.
-2. Execute Instalar.cmd. O script copia o aplicativo para %LOCALAPPDATA%/KikasPiloto/app-0.2.0 e cria o atalho Kikas - Treinamento. Não instala dependências. Mantenha o terminal aberto. Endereço local http://127.0.0.1:47103/ após a inicialização.
+2. Execute Instalar.cmd. O script copia o aplicativo para %LOCALAPPDATA%/KikasPiloto/app-dev-0.2.1 e cria o atalho Kikas - Desenvolvimento. Não instala dependências. Mantenha o terminal aberto. Endereço local http://127.0.0.1:47103/ após a inicialização.
 3. Defina duas senhas diferentes. Entre como Matheus e abra com R$ 100. Venda uma lata por R$ 6, receba R$ 10 e confira R$ 4 de troco. Feche com R$ 106 e deixe R$ 100 para o próximo turno. Reabra o histórico. Entre como Proprietária e registre a conferência.
 4. Para gerar uma cópia com o banco ligado, execute Copia.cmd. Proteja o arquivo .dump em %LOCALAPPDATA%/KikasPiloto/dados. A cópia contém informações de acesso em forma de hashes. Para desligar, saia do perfil, encerre o servidor com Ctrl+C e execute Parar.cmd. Fechar o navegador sozinho não encerra o servidor.
-5. Para remover o piloto após desligar, retire o atalho e a pasta app-0.2.0. Preserve dados e cópias. Nunca envie a pasta dados ao GitHub.
+5. Para remover o piloto após desligar, retire o atalho e a pasta app-0.2.1. Preserve dados e cópias. Nunca envie a pasta dados ao GitHub.
 
 ## Desenvolvimento
 
-Node com TypeScript nativo e PostgreSQL 17 local exclusivo em 127.0.0.1 porta 55473. Sem pacotes npm. O banco é inicializado pelo usuário comum do processo. O piloto usa o administrador do cluster isolado. Antes de produção, separar privilégios, validar permissões no Windows, emissão fiscal e recuperação no equipamento real.
+Node com TypeScript nativo e PostgreSQL 17 local exclusivo em 127.0.0.1 porta 55473. No modo de desenvolvimento tradicional, utiliza o psql. O modo empacotado usa o driver pg instalado com npm ci. O banco é inicializado pelo usuário comum do processo. O piloto usa o administrador do cluster isolado. Antes de produção, separar privilégios, validar permissões no Windows, emissão fiscal e recuperação no equipamento real.
 
 Execute npm test como usuário comum. O teste usa pasta temporária e portas 47104 e 55474, restaura uma cópia em outro banco e compara o resumo. No Codespaces, a configuração solicita esse teste na criação sem encaminhar portas automaticamente. Não coloque dados reais na nuvem. O caixa da loja independe do Codespaces.
 

@@ -33,7 +33,7 @@ const server=createServer(async(req,res)=>{
  let raw='';req.setEncoding('utf8');for await(const buf of req){raw+=buf;if(raw.length>12000)return json({},413)}
  const p=JSON.parse(raw),sid=(req.headers.cookie||'').match(/(?:^|; )kikas=([a-f0-9]+)/)?.[1]||'',user=sessions.get(sid)
  const setup=async()=>await sql('SELECT count(*) FROM operador;')==='0'
- if(path==='/inicio')return json({novo:await setup(),nome:user&&user.exp>Date.now()?user.nome:null})
+ if(path==='/inicio')return json({instalado:process.env.KIKAS_INSTALADO==='1',novo:await setup(),nome:user&&user.exp>Date.now()?user.nome:null})
  if(path==='/configurar'){
  requireOk(await setup()&&[p.a,p.b].every(x=>typeof x==='string'&&x.length>=8&&x.length<=100)&&p.a!==p.b,'Use duas senhas diferentes de 8 a 100 caracteres.')
  await sql("INSERT INTO operador VALUES ('Matheus','"+hash(p.a)+"'),('Proprietária','"+hash(p.b)+"');")
@@ -54,6 +54,15 @@ const server=createServer(async(req,res)=>{
  }
  if(!user||user.exp<Date.now())return json({erro:'Entre novamente.'},401)
  user.exp=Date.now()+1800000
+ if(path==='/encerrar'&&process.env.KIKAS_INSTALADO==='1'){
+  requireOk(user.nome==='Matheus')
+  ready=false
+  json({ok:true})
+  server.close(async()=>{
+   try{await run('pg_ctl',['-D',root+'/base','-m','fast','-w','stop'])}catch{process.exitCode=1}
+  })
+  return
+ }
  if(path==='/sair'){sessions.delete(sid);return json({ok:true})}
  if(path==='/estado')return json(JSON.parse(await sql(`SELECT json_build_object('nome','${user.nome}'::text,'catalogo',(SELECT json_agg(produto ORDER BY id) FROM produto),'turnos',(SELECT coalesce(json_agg(resumo ORDER BY id DESC),'[]') FROM resumo));`)))
  if(path==='/detalhe'){requireOk(Number.isSafeInteger(p.id));return json(JSON.parse(await sql(`SELECT coalesce(json_agg(movimento ORDER BY id DESC),'[]') FROM movimento WHERE turno=${p.id};`)))}
@@ -103,5 +112,5 @@ const server=createServer(async(req,res)=>{
 })
 server.on('error',e=>{console.error(e.message);process.exitCode=1})
 server.listen(port,'127.0.0.1',async()=>{
- try{await db();ready=true;console.log('Kikas • treinamento local • http://'+host+'/')}catch(e:any){console.error(e.message);server.close();process.exitCode=1}
+ try{await db(process.env.KIKAS_INSTALADO!=='1');ready=true;console.log('Kikas • treinamento local • http://'+host+'/')}catch(e:any){console.error(e.message);server.close();process.exitCode=1}
 })

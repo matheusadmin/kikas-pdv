@@ -1,0 +1,36 @@
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {mkdtempSync,existsSync,rmSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import {createServer} from 'node:net'
+import {once} from 'node:events'
+const home=mkdtempSync(join(tmpdir(),'Kikas teste ç '))
+Object.assign(process.env,{KIKAS_INTERNO:'1',KIKAS_HOME:join(home,'dados'),KIKAS_PGPORT:'55476',KIKAS_PORT:'47106'})
+const {manter}=await import('./manutencao.mjs')
+const {sql,db,run,root}=await import('./db.ts')
+const stop=()=>run('pg_ctl',['-D',join(root,'base'),'-m','fast','-w','stop'])
+await manter('instalar')
+const server=createServer().listen(47106,'127.0.0.1')
+await once(server,'listening')
+await assert.rejects(manter('instalar'),/EM_USO/)
+server.close()
+await db(false)
+await sql('insert into turno(fundo) values(1234);')
+await assert.rejects(manter('instalar'),/TURNO_ABERTO/)
+await assert.rejects(manter('remover'),/TURNO_ABERTO/)
+await db(false)
+await sql("update turno set fechado=now(),contado=1234,esperado=1234,remanescente=1234;")
+const copia=await manter('instalar')
+assert(existsSync(join(copia,'verificacao.txt')))
+await db(false)
+assert.equal(await sql('select saldo from resumo;'),'1234')
+await sql("insert into produto values (10,'Simular falha',1,'Teste');")
+await assert.rejects(manter('instalar'),/CATALOGO/)
+await db(false)
+assert.equal(await sql('select count(*) from produto;'),'8')
+assert.equal(await sql('select saldo from resumo;'),'1234')
+await stop()
+await manter('remover')
+assert(existsSync(join(root,'base','PG_VERSION')))
+rmSync(home,{recursive:true,force:true})
+console.log('OK instalação, porta ocupada, turno aberto, backup, atualização, recuperação de falha e preservação da base')

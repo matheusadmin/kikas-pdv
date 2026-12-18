@@ -25,7 +25,7 @@ function cents(s){
  if(!/^\d{1,7}([.,]\d{1,2})?$/.test(s))throw Error('Informe um valor em reais, por exemplo 10,50.')
  const [i,f='']=s.split(/[.,]/);return Number(i)*100+Number(f.padEnd(2,'0'))
 }
-let state,t,items={},busy=false,total=0,view=0,detail=[],current,flash='',pending
+let instalado=false,state,t,items={},busy=false,total=0,view=0,detail=[],current,flash='',pending
 const err=e=>{let el=$('#error');if(el){el.textContent=e.message;el.scrollIntoView({block:'nearest'})}}
 async function api(path,p={}){
  const r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})
@@ -52,7 +52,9 @@ function render(){
  const manager=state.nome==='Matheus',last=state.turnos[0]
  let body='',list=state.catalogo.filter(x=>items[x.id])
  total=list.reduce((n,x)=>n+x.preco*items[x.id],0)
- if(view===0&&manager&&!t)body='<div class="duo">'+card('Abertura de caixa',form('abrir',fld('valor','Fundo contado (R$)')+fld('motivo','Motivo se houver diferença','text',false),'Abrir turno'))+card('Referência anterior',last?row('Fundo deixado',br(last.remanescente))+'<p class="lead muted">Registre o dinheiro contado antes da primeira movimentação.</p>':'<p class="lead muted">Primeiro turno. O fundo inicial pode ser zero.</p>')+'</div>'
+ if(view===7){
+ body='<div class="duo">'+card('Kikas 0.2.1','<p>Treinamento local para Windows · 64 bits</p><p>Use o atalho de cópia de segurança no menu Iniciar após encerrar o programa.</p>'+btn('encerrar','Encerrar programa','full primary'))+card('Atualizações',t?'<p>Feche o turno para atualizar.</p>':'<p>Consulte as versões na conta autorizada do GitHub. Para instalar um pacote assinado, encerre o programa e use Atualizar Kikas no menu Iniciar.</p><p>A instalação de pacotes exige uma chave pública de confiança configurada pela manutenção.</p><a style="color:#87ccff" target="_blank" rel="noreferrer" href="https://github.com/matheusadmin/kikas-pdv/releases">Consultar versões no GitHub</a>')+'</div>'
+ }else if(view===0&&manager&&!t)body='<div class="duo">'+card('Abertura de caixa',form('abrir',fld('valor','Fundo contado (R$)')+fld('motivo','Motivo se houver diferença','text',false),'Abrir turno'))+card('Referência anterior',last?row('Fundo deixado',br(last.remanescente))+'<p class="lead muted">Registre o dinheiro contado antes da primeira movimentação.</p>':'<p class="lead muted">Primeiro turno. O fundo inicial pode ser zero.</p>')+'</div>'
  else if(view===0&&manager){
  body='<div class="metrics">'+[['Fundo inicial',t.fundo],['Vendas',t.vendas],['Gaveta',t.saldo]].map(([n,v])=>'<div class="metric"><div><small>'+n+'</small><strong>'+br(v)+'</strong></div></div>').join('')+'</div><div class="duo"><div class="stack"><h2>Bebidas · balcão</h2><div class="products">'+state.catalogo.filter(x=>x.id<=4).map(x=>btn('mais'+x.id,icon(11)+esc(x.nome)+'<span>'+br(x.preco)+'</span>','tile')).join('')+'</div></div>'+card('Venda em dinheiro',(list.length?list.map(x=>row(esc(x.nome)+'<small>'+br(x.preco)+' por un.</small>','<div class="row">'+btn('menos'+x.id,'−','mini')+items[x.id]+btn('mais'+x.id,'+','mini')+'</div>')).join(''):'<p class="lead muted">Selecione uma bebida para começar.</p>')+row('Total','<span class="money">'+br(total)+'</span>')+(total?form('venda',fld('valor','Dinheiro recebido (R$)')+'<div id="due" aria-live="polite">Confira o troco antes de receber.</div>','Confirmar recebimento')+btn('limpar','Limpar itens','full'):''))+'</div>'
  }else if(view===5)body=painel()
@@ -69,7 +71,7 @@ function render(){
  let x=current
  body='<div class="duo">'+card('Turno '+x.id,'<small>'+data(x.aberto)+' → '+(x.fechado?data(x.fechado):'em aberto')+'</small>'+row('Fundo inicial',br(x.fundo))+(x.anterior!==null?row('Diferença inicial',br(x.fundo-x.anterior)):'')+row('Vendas',br(x.vendas))+row('Reforços',br(x.entradas))+row('Sangrias',br(x.saidas))+row('Esperado',br(x.saldo))+(x.fechado?row('Contado',br(x.contado))+row('Diferença final',br(x.contado-x.esperado))+row('Retirado no fechamento',br(x.contado-x.remanescente))+row('Fundo deixado',br(x.remanescente)):'')+esc(x.motivo)+(x.conferido?row('Conferido em '+data(x.conferido),esc(x.parecer)):(!manager&&x.fechado?form('conferir',fld('motivo','Parecer da proprietária'),'Registrar conferência'):''))+btn('print','Imprimir relatório','full'))+card('Movimentos',detail.map(m=>row('#'+m.id+' · '+m.tipo+' · '+br(m.valor)+'<small>'+esc(m.descricao)+' · '+data(m.hora)+'</small>',m.itens?btn('via'+m.id,'Ver via','mini'):'')).join('')||'<p class="lead">Sem movimentos.</p>')+'</div>'
  }
- $('#app').innerHTML='<div class="shell"><aside>'+brand+'<nav>'+(manager?btn('inicio',icon(4)+' Caixa',view===0?'on':'')+(t?btn('atender',icon(1)+' Atender',view===5?'on':'')+btn('fila',icon(2)+' Pedidos',view===6?'on':'')+btn('mov',icon(1)+' Movimentos',view===2?'on':''):''):'')+btn('historico',icon(0)+' Histórico',view===1?'on':'')+btn('sair',icon(6)+' Sair')+'</nav></aside><main><header><span class="pill warm">TREINAMENTO · 0.2</span><b>'+state.nome+'</b></header><section><h1>'+['Caixa de balcão','Histórico','Controle da gaveta','Relatório','Venda registrada','Multiatendimento','Pedidos e produção'][view]+'</h1><small>Base de treinamento · sem valor fiscal</small><div id="error" role="alert"></div><div id="flash">'+esc(flash)+'</div>'+body+'</section></main></div>'
+ $('#app').innerHTML='<div class="shell"><aside>'+brand+'<nav>'+(manager?btn('inicio',icon(4)+' Caixa',view===0?'on':'')+(t?btn('atender',icon(1)+' Atender',view===5?'on':'')+btn('fila',icon(2)+' Pedidos',view===6?'on':'')+btn('mov',icon(1)+' Movimentos',view===2?'on':''):''):'')+btn('historico',icon(0)+' Histórico',view===1?'on':'')+(instalado&&manager?btn('sistema',icon(12)+' Sistema'):'')+btn('sair',icon(6)+' Sair')+'</nav></aside><main><header><span class="pill warm">TREINAMENTO · 0.2.1</span><b>'+state.nome+'</b></header><section><h1>'+['Caixa de balcão','Histórico','Controle da gaveta','Relatório','Venda registrada','Multiatendimento','Pedidos e produção','Sistema'][view]+'</h1><small>Base de treinamento · sem valor fiscal</small><div id="error" role="alert"></div><div id="flash">'+esc(flash)+'</div>'+body+'</section></main></div>'
  flash=''
 }
 async function guard(f){
@@ -88,6 +90,13 @@ document.addEventListener('click',e=>{
  if(a==='atender'||a==='fila'){
   if(Object.values(items).some(Boolean))throw Error('Conclua ou limpe a venda rápida antes de trocar de tela.')
   return load(a==='fila'?6:5)
+ }
+ if(a==='sistema')return load(7)
+ if(a==='encerrar'){
+  if(!confirm('Encerrar o programa neste computador? O turno permanecerá como está.'))return
+  await api('encerrar')
+  $('#app').innerHTML='<section class="login">'+brand+'<h2>Encerramento solicitado</h2><p>Você pode fechar esta janela. Aguarde o término antes de atualizar.</p></section>'
+  return
  }
  if(a==='print')return window.print()
  if(a==='sair'){await api('sair');location.reload();return}
@@ -127,4 +136,4 @@ document.addEventListener('submit',e=>{
  await load(a==='fechar'||a==='conferir'?3:0,r.turno)
  })
 })
-api('inicio').then(x=>x.nome?load(x.nome==='Matheus'?0:1):login(x.novo)).catch(e=>$('#app').textContent=e.message)
+api('inicio').then(x=>{instalado=!!x.instalado;return x.nome?load(x.nome==='Matheus'?0:1):login(x.novo)}).catch(e=>$('#app').textContent=e.message)

@@ -1,0 +1,90 @@
+﻿Unicode true
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+SetCompressorDictSize 16
+CRCCheck force
+!include "MUI2.nsh"
+!include "x64.nsh"
+!define VERSION "0.2.1"
+!define REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\KikasTreino"
+Name "Kikas • Treinamento ${VERSION}"
+OutFile "${OUT}/Kikas-Setup-${VERSION}.exe"
+InstallDir "$LOCALAPPDATA\KikasPiloto\app-${VERSION}"
+VIProductVersion "0.2.1.0"
+VIAddVersionKey "ProductName" "Kikas Treinamento"
+VIAddVersionKey "FileDescription" "Instalador do caixa local da Kikas"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "LegalCopyright" "Kikas Pizzaria e Petiscaria"
+!define MUI_ICON "${ICO}"
+!define MUI_UNICON "${ICO}"
+!define MUI_WELCOMEPAGE_TITLE "Instalar o Kikas no computador"
+!define MUI_WELCOMEPAGE_TEXT "Versão de treinamento para Windows 64 bits. Use somente dados fictícios. Sem emissão fiscal.$\r$\n$\r$\nInclui Node.js e PostgreSQL locais. Não modifica o Ereno.$\r$\n$\r$\nSe já usa o piloto, feche o turno e encerre o programa. Uma cópia da base anterior será verificada antes da atualização."
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_RUN "$INSTDIR\Kikas.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Abrir Kikas • Treinamento"
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "PortugueseBR"
+Function .onInit
+ ${IfNot} ${RunningX64}
+  MessageBox MB_ICONSTOP "É necessário o Windows de 64 bits."
+  Abort
+ ${EndIf}
+ StrCpy $INSTDIR "$LOCALAPPDATA\KikasPiloto\app-${VERSION}"
+ IfFileExists "$INSTDIR\desinstalar.exe" 0 +3
+ MessageBox MB_ICONINFORMATION "Esta versão já está instalada. Use o atalho Kikas - Treinamento."
+ Abort
+FunctionEnd
+Section "Caixa"
+ SetShellVarContext current
+ SetOutPath "$INSTDIR"
+ File /r "${STAGE}/*"
+ DetailPrint "Verificando a base de treinamento e a compatibilidade..."
+ nsExec::Exec '"$INSTDIR\node.exe" "$INSTDIR\desktop.mjs" instalar'
+ Pop $0
+ ${If} $0 == 21
+  MessageBox MB_ICONSTOP "O caixa está em uso. Encerre o programa pelo menu Sistema antes de instalar."
+  Abort
+ ${ElseIf} $0 == 22
+  MessageBox MB_ICONSTOP "Existe um turno aberto. Feche o turno na versão anterior e encerre o programa."
+  Abort
+ ${ElseIf} $0 != 0
+  MessageBox MB_ICONSTOP "Instalação interrompida. Confira o Microsoft Visual C++ Redistributable x64 e o arquivo instalacao.log em KikasPiloto. Não apague os dados."
+  Abort
+ ${EndIf}
+ WriteUninstaller "$INSTDIR\desinstalar.exe"
+ CreateDirectory "$SMPROGRAMS\Kikas Treinamento"
+ CreateShortCut "$DESKTOP\Kikas - Treinamento.lnk" "$INSTDIR\Kikas.exe"
+ CreateShortCut "$SMPROGRAMS\Kikas Treinamento\Kikas.lnk" "$INSTDIR\Kikas.exe"
+ CreateShortCut "$SMPROGRAMS\Kikas Treinamento\Cópia de segurança.lnk" "$INSTDIR\Kikas.exe" "backup"
+ CreateShortCut "$SMPROGRAMS\Kikas Treinamento\Atualizar Kikas.lnk" "$INSTDIR\Kikas.exe" "atualizar"
+ WriteRegStr HKCU "${REG}" "DisplayName" "Kikas - Treinamento"
+ WriteRegStr HKCU "${REG}" "DisplayVersion" "${VERSION}"
+ WriteRegStr HKCU "${REG}" "DisplayIcon" "$INSTDIR\Kikas.exe"
+ WriteRegStr HKCU "${REG}" "UninstallString" '"$INSTDIR\desinstalar.exe"'
+SectionEnd
+Section "Uninstall"
+ SetShellVarContext current
+ StrCmp $INSTDIR "$LOCALAPPDATA\KikasPiloto\app-${VERSION}" +2
+ Abort
+ ReadRegStr $1 HKCU "${REG}" "DisplayVersion"
+ StrCmp $1 "${VERSION}" +2
+ Abort
+ nsExec::Exec '"$INSTDIR\node.exe" "$INSTDIR\desktop.mjs" remover'
+ Pop $0
+ ${If} $0 != 0
+  MessageBox MB_ICONSTOP "Verifique o turno e encerre o caixa antes de remover."
+  Abort
+ ${EndIf}
+ Delete "$DESKTOP\Kikas - Treinamento.lnk"
+ Delete "$SMPROGRAMS\Kikas Treinamento\Kikas.lnk"
+ Delete "$SMPROGRAMS\Kikas Treinamento\Cópia de segurança.lnk"
+ Delete "$SMPROGRAMS\Kikas Treinamento\Atualizar Kikas.lnk"
+ RMDir "$SMPROGRAMS\Kikas Treinamento"
+ DeleteRegKey HKCU "${REG}"
+ SetOutPath "$TEMP"
+ RMDir /r "$INSTDIR"
+ MessageBox MB_OK "Programa removido. Os dados e as cópias foram preservados."
+SectionEnd

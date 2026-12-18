@@ -17,9 +17,21 @@ export function run(name:string,args:string[],input=''):Promise<string>{
  sub.on('close',code=>code===0?resolve(out.trim()):reject(Object.assign(new Error(err||out||name),{status:code})))
  })
 }
-export const sql=(s:string)=>run('psql',['-X','-w','-qAt','-v','ON_ERROR_STOP=1'],s)
+export async function sql(s:string):Promise<string>{
+ if(process.env.KIKAS_INTERNO!=='1')return run('psql',['-X','-w','-qAt','-v','ON_ERROR_STOP=1'],s)
+ const pg=(await import('pg')).default
+ const client=new pg.Client({host:'127.0.0.1',port:Number(port),user:'kikas_local',database:'postgres',
+  password:readFileSync(conf,'utf8').trim().split(':').at(-1),ssl:false,connectionTimeoutMillis:5000})
+ try{
+  await client.connect()
+  const result=await client.query({text:s,rowMode:'array'})
+  const row=(Array.isArray(result)?result.at(-1):result).rows[0]
+  if(!row||row[0]==null)return ''
+  return typeof row[0]==='object'?JSON.stringify(row[0]):String(row[0])
+ }finally{await client.end()}
+}
 export const lit=(x:unknown)=>"convert_from(decode('"+Buffer.from(JSON.stringify(x)).toString('base64')+"','base64'),'UTF8')::jsonb"
-export async function db(){
+export async function db(migrate=true){
  mkdirSync(root,{recursive:true,mode:0o700})
  if(!existsSync(join(data,'PG_VERSION'))){
   const key=randomBytes(32).toString('hex')
@@ -29,5 +41,5 @@ export async function db(){
  }
  const up=await run('pg_ctl',['status','-D',data]).then(()=>true,e=>{if(e.status===3)return false;throw e})
  if(!up)await run('pg_ctl',['-D',data,'-l',join(root,'servidor.log'),'-o',"-p "+port+" -h 127.0.0.1 -c shared_buffers=32MB -c max_connections=20"+(win?'':" -c unix_socket_directories=''"),'-w','start'])
- await sql(readFileSync(new URL('schema.sql',import.meta.url),'utf8'))
+ if(migrate)await sql(readFileSync(new URL('schema.sql',import.meta.url),'utf8'))
 }
