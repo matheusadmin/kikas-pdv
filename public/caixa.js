@@ -121,7 +121,7 @@ document.addEventListener('submit',e=>{
   current={mov:r.movimento};detail=await api('detalhe',{id:t.id});view=4;return render()
  }
  if(a==='configurar'){await api(a,f);return login(false)}
- if(a==='entrar'){await api(a,f);return load(f.nome==='Matheus'?0:1)}
+ if(a==='entrar'){await api(a,f);await load(f.nome==='Matheus'?0:1);if(nativa)await api('janela-pronta');return}
  const p={acao:f.tipo||a,motivo:(f.motivo||'').trim(),turno:a==='conferir'?current.id:t?.id,versao:t?.versao}
  if(a!=='conferir')p.valor=cents(f.valor)
  if(a==='abrir')p.anterior=state.turnos[0]?.id||0
@@ -151,7 +151,7 @@ window.kikasFechar=async()=>{
  })
 }
 document.addEventListener('keydown',e=>{
- if(nativa&&e.key==='F11'){
+ if(nativa&&$('.shell')&&e.key==='F11'){
   e.preventDefault()
   if(!e.repeat)api('tela').catch(err)
  }

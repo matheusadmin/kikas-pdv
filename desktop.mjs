@@ -25,6 +25,7 @@ try{
    if(!caixa.iniciado())throw Error('INICIO')
    const janela=spawn(join(dir,'kikas-janela.exe'),[],{cwd:dir,stdio:['pipe','ignore','ignore']})
    janela.stdin.on('error',()=>{})
+   process.on('kikas-modo',painel=>janela.stdin.write(painel?'painel\n':'login\n'))
    process.on('kikas-tela',()=>janela.stdin.write('tela\n'))
    process.on('kikas-mostrar',()=>janela.stdin.write('mostrar\n'))
    process.on('kikas-fechar',()=>janela.stdin.end())

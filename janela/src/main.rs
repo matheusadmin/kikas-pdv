@@ -1,6 +1,6 @@
 #![windows_subsystem = "windows"]
 use std::{io::{self,BufRead},thread};
-use tauri::{Manager,WebviewUrl,WebviewWindowBuilder,WindowEvent};
+use tauri::{LogicalSize,Manager,WebviewUrl,WebviewWindowBuilder,WindowEvent};
 
 fn main() {
     tauri::Builder::default()
@@ -9,8 +9,8 @@ fn main() {
             let w = WebviewWindowBuilder::new(app,"main",
                 WebviewUrl::External("http://127.0.0.1:47103/".parse()?))
                 .title("Kikas • Treinamento")
-                .inner_size(1180.,720.).min_inner_size(760.,510.)
-                .maximized(true).resizable(true).disable_drag_drop_handler()
+                .inner_size(420.,480.).center()
+                .resizable(false).disable_drag_drop_handler()
                 .devtools(false)
                 .on_navigation(move |url| {
                     if url.origin().ascii_serialization() != "http://127.0.0.1:47103" {return false}
@@ -29,8 +29,24 @@ fn main() {
             });
             let host=app.handle().clone();
             thread::spawn(move || {
+                let mut painel=false;
                 for linha in io::stdin().lock().lines().map_while(Result::ok){
-                    if linha=="tela" {
+                    if linha=="painel" && !painel {
+                        let _=w.set_resizable(true);
+                        let _=w.set_min_size(Some(LogicalSize::new(760.,510.)));
+                        let _=w.set_size(LogicalSize::new(1180.,720.));
+                        let _=w.center();
+                        let _=w.maximize();
+                        painel=true;
+                    } else if linha=="login" && painel {
+                        let _=w.set_fullscreen(false);
+                        let _=w.unmaximize();
+                        let _=w.set_min_size(None::<LogicalSize<f64>>);
+                        let _=w.set_size(LogicalSize::new(420.,480.));
+                        let _=w.set_resizable(false);
+                        let _=w.center();
+                        painel=false;
+                    } else if linha=="tela" && painel {
                         let _=w.set_fullscreen(!w.is_fullscreen().unwrap_or(false));
                     } else if linha=="mostrar" {
                         let _=w.unminimize();

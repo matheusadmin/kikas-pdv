@@ -50,7 +50,11 @@ const server=createServer(async(req,res)=>{
  if(process.env.KIKAS_JANELA==='1'){
   if(path==='/tela'){process.emit('kikas-tela' as any);return json({ok:true})}
   if(path==='/mostrar'){process.emit('kikas-mostrar' as any);return json({ok:true})}
-  if(path==='/janela-pronta'){janelaPronta=true;return json({ok:true})}
+  if(path==='/janela-pronta'){
+   process.emit('kikas-modo' as any,!!user&&user.exp>Date.now())
+   janelaPronta=true
+   return json({ok:true})
+  }
  }
  if(path==='/inicio')return json({janelaPronta,nativa:process.env.KIKAS_JANELA==='1',instalado:process.env.KIKAS_INSTALADO==='1',novo:await setup(),nome:user&&user.exp>Date.now()?user.nome:null})
  if(path==='/configurar'){

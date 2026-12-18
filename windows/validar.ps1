@@ -88,6 +88,29 @@ function Test-Janela {
     throw 'Janela nativa não confirmada'
 }
 Test-Janela
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class KikasWindow {
+    [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out Rect r);
+    public struct Rect { public int left, top, right, bottom; }
+}
+"@
+function Assert-KikasWindow([bool]$painel) {
+    for ($n=0; $n -lt 50; $n++) {
+        Start-Sleep -Milliseconds 100
+        $h=(Get-Process -Name 'kikas-janela').MainWindowHandle
+        $r=New-Object 'KikasWindow+Rect'
+        if (![KikasWindow]::GetClientRect($h,[ref]$r)) {continue}
+        if ([KikasWindow]::IsZoomed($h) -ne $painel) {continue}
+        if (!$painel -and ($r.right -ne 420 -or $r.bottom -ne 480)) {continue}
+        Write-Host "OK painel=$painel client=$($r.right)x$($r.bottom)"
+        return
+    }
+    throw "Janela fora do tamanho esperado, painel=$painel client=$($r.right)x$($r.bottom)"
+}
+Assert-KikasWindow $false
 $segunda=Start-Process "$piloto\app-0.2.2\Kikas.exe" -PassThru
 if(!$segunda.WaitForExit(15000)){throw 'Segunda instância não encerrou'}
 Test-Janela
@@ -95,6 +118,14 @@ $senha=[guid]::NewGuid().ToString()
 Invoke-KikasTeste 'configurar' @{a=$senha;b=[guid]::NewGuid().ToString()}
 Invoke-KikasTeste 'entrar' @{nome='Matheus';senha=$senha}
 if((Invoke-KikasTeste 'estado' @{}).catalogo.Count -ne 7){throw 'Catálogo incorreto'}
+Invoke-KikasTeste 'janela-pronta' @{}
+Assert-KikasWindow $true
+Invoke-KikasTeste 'sair' @{}
+Invoke-KikasTeste 'janela-pronta' @{}
+Assert-KikasWindow $false
+Invoke-KikasTeste 'entrar' @{nome='Matheus';senha=$senha}
+Invoke-KikasTeste 'janela-pronta' @{}
+Assert-KikasWindow $true
 Invoke-KikasTeste 'encerrar' @{}
 if(!$launcher.WaitForExit(30000)){throw 'O caixa não encerrou'}
 Write-Host 'OK NSIS, instalação limpa, inicialização, autenticação, catálogo e encerramento'
