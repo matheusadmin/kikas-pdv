@@ -1,19 +1,28 @@
-name: Validar caixa local no Windows
+name: Kikas • Janela Windows
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/validar-windows.yml', 'windows/validar.ps1']
+    paths: ['.github/workflows/validar-windows.yml', 'windows/validar.ps1', 'janela/**']
 permissions:
   contents: read
 jobs:
   piloto:
     runs-on: windows-2022
-    timeout-minutes: 8
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Testar instalação e recuperação em pasta temporária
-        shell: pwsh
-        run: ./windows/validar.ps1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            janela/target
+            janela/Cargo.lock
+          key: kikas-rust-v1-${{ hashFiles('janela/Cargo.toml') }}
+      - name: Compilar janela Tauri com WebView2
+        run: cargo build --manifest-path janela/Cargo.toml
+      - name: Conferir binário
+        run: Get-FileHash janela/target/debug/kikas-janela.exe

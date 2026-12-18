@@ -5,3 +5,4 @@ dados/
 *.exe
 *.zip
 node_modules/
+janela/target/
