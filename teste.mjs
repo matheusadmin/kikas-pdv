@@ -49,22 +49,60 @@ try{
  await save('reforço',{turno,versao:2,valor:500,motivo:'teste'})
  assert.equal((await post('estado')).turnos[0].saldo,10600)
  await save('fechar',{turno,versao:3,valor:10500,manter:10000},409)
- await save('fechar',{turno,versao:3,valor:10600,manter:10000})
+ const pedir=(acao,obj,status)=>post('pedido',{chave:crypto.randomUUID(),turno,acao,...obj},status)
+ const dados={canal:'Delivery',nome:'Teste',telefone:'44900000000',endereco:'',taxa:200,mesa:'',nota:'sem cebola',itens:[{id:1,q:1},{id:5,q:1},{id:6,q:1},{id:7,q:1}]}
+ const novo={lugar:1,revisao:null,dados,chave:crypto.randomUUID()}
+ await pedir('guardar',novo)
+ await pedir('guardar',{...novo,chave:crypto.randomUUID()},409)
+ await pedir('confirmar',{lugar:1,revisao:novo.chave,dados,total:9300},409)
+ const fechar=()=>save('fechar',{turno,versao:3,valor:10600,manter:10000},409)
+ await fechar()
+ await stop();await start();await post('entrar',{nome:'Matheus',senha:a})
+ assert.deepEqual((await post('fila')).ras[0].dados,dados)
+ let versao=3,saldo=10600
+ for(const [canal,lugar,endereco] of [['Delivery',1,'Rua A'],['Delivery',2,'Rua B'],['Salão',2,''],['Retirada',1,''],['Balcão',3,'']]){
+  const d={...dados,canal,endereco,taxa:endereco?200:0,mesa:canal==='Salão'?'12':''}
+  const chave=crypto.randomUUID(), total=9100+d.taxa
+  await pedir('guardar',{lugar,revisao:versao===3?novo.chave:null,dados:d,chave})
+  const conf={lugar,revisao:chave,dados:d,total,chave:crypto.randomUUID()}
+  await pedir('confirmar',{...conf,total:1},409)
+  const [r1,r2]=await Promise.all([pedir('confirmar',conf),pedir('confirmar',conf)])
+  assert.deepEqual(r1,r2)
+  const f=await post('fila')
+  assert.equal(f.ras.length,0)
+  const prep=f.prep.filter(x=>x.pedido===r1.pedido)
+  assert.equal(new Set(prep.map(x=>x.setor)).size,4)
+  assert.equal((await post('estado')).turnos[0].saldo,saldo)
+  const recibo={id:r1.pedido,valor:total,versao,chave:crypto.randomUUID()}
+  await pedir('receber',{...recibo,valor:1},409)
+  if(versao===3)await fechar()
+  const mov=await pedir('receber',recibo)
+  assert.deepEqual(await pedir('receber',recibo),mov)
+  await pedir('receber',{...recibo,chave:crypto.randomUUID()},409)
+  saldo+=total;versao++
+  await save('fechar',{turno,versao,valor:saldo,manter:10000},409)
+  for(const {id} of prep)await pedir('pronto',{id})
+ }
+ assert.deepEqual((await post('cliente',{telefone:dados.telefone})).enderecos,['Rua A','Rua B'])
+ assert.equal((await post('estado')).turnos[0].saldo,saldo)
+ await save('fechar',{turno,versao,valor:saldo,manter:10000})
+
  await save('conferir',{turno,motivo:'ok'},409)
  await stop()
  await start()
  await post('estado',{},401)
  await post('entrar',{nome:'Proprietária',senha:b})
+ await post('fila',{},409)
  await save('conferir',{turno,motivo:'ok'})
  await save('abrir',{anterior:turno,valor:10000},409)
- assert.equal((await post('detalhe',{id:turno})).length,3)
+ assert.equal((await post('detalhe',{id:turno})).length,8)
  const file=join(dir,'teste.dump')
  await run('pg_dump',['-w','-Fc','-f',file,'postgres'])
  await run('createdb',['-w','copia'])
  await run('pg_restore',['-w','-e','-d','copia',file])
  const check='select row_to_json(r) from resumo r;'
  assert.equal(await run('psql',['-X','-w','-qAt','-d','copia'],check),await sql(check))
- console.log('OK • perfis, turno, concorrência, movimentos, divergência, reinício e restauração')
+ console.log('OK • quatro canais, endereços, preparos, perfis, turno, concorrência, movimentos, divergência, reinício e restauração')
 }finally{
  await stop()
  rmSync(dir,{recursive:true,force:true})

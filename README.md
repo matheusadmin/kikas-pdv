@@ -1,14 +1,14 @@
-# Kikas • Caixa local 0.1.0
+# Kikas • Caixa local 0.2.0
 
 Piloto para treinamento em um computador. Use somente dados e senhas fictícios. Mantenha o Ereno para a operação real. Sem emissão fiscal, integração com máquinas, impressora de cozinha, rede de garçons ou estoque. Preços simulados. Sem IA ou SaaS.
 
 ## Windows
 
 1. Extraia o ZIP em uma pasta e abra a pasta do projeto. Use uma conta comum do Windows. O piloto requer Node.js 24 ou superior no PATH e as ferramentas completas do PostgreSQL 17 em Program Files/PostgreSQL/17/bin. Se faltarem, interrompa o teste. Não reconfigure a instalação da loja.
-2. Execute Instalar.cmd. O script copia o aplicativo para %LOCALAPPDATA%/KikasPiloto/app-0.1.0 e cria o atalho Kikas - Treinamento. Não instala dependências. Mantenha o terminal aberto. Endereço local http://127.0.0.1:47103/ após a inicialização.
+2. Execute Instalar.cmd. O script copia o aplicativo para %LOCALAPPDATA%/KikasPiloto/app-0.2.0 e cria o atalho Kikas - Treinamento. Não instala dependências. Mantenha o terminal aberto. Endereço local http://127.0.0.1:47103/ após a inicialização.
 3. Defina duas senhas diferentes. Entre como Matheus e abra com R$ 100. Venda uma lata por R$ 6, receba R$ 10 e confira R$ 4 de troco. Feche com R$ 106 e deixe R$ 100 para o próximo turno. Reabra o histórico. Entre como Proprietária e registre a conferência.
 4. Para gerar uma cópia com o banco ligado, execute Copia.cmd. Proteja o arquivo .dump em %LOCALAPPDATA%/KikasPiloto/dados. A cópia contém informações de acesso em forma de hashes. Para desligar, saia do perfil, encerre o servidor com Ctrl+C e execute Parar.cmd. Fechar o navegador sozinho não encerra o servidor.
-5. Para remover o piloto após desligar, retire o atalho e a pasta app-0.1.0. Preserve dados e cópias. Nunca envie a pasta dados ao GitHub.
+5. Para remover o piloto após desligar, retire o atalho e a pasta app-0.2.0. Preserve dados e cópias. Nunca envie a pasta dados ao GitHub.
 
 ## Desenvolvimento
 
@@ -17,3 +17,15 @@ Node com TypeScript nativo e PostgreSQL 17 local exclusivo em 127.0.0.1 porta 55
 Execute npm test como usuário comum. O teste usa pasta temporária e portas 47104 e 55474, restaura uma cópia em outro banco e compara o resumo. No Codespaces, a configuração solicita esse teste na criação sem encaminhar portas automaticamente. Não coloque dados reais na nuvem. O caixa da loja independe do Codespaces.
 
 No Linux, KIKAS_PG indica a pasta dos binários se diferente de /usr/lib/postgresql/17/bin. Para testar a interface no próprio computador use npm start. Após interromper o processo use node parar.ts.
+
+## Treinar o multiatendimento
+
+Se estiver na versão 0.1.0, faça uma cópia, encerre o aplicativo e pare a base antes de instalar a nova versão. Ambas usam a mesma pasta de dados. Depois de atualizar, use somente o novo atalho. A versão antiga desconhece os pedidos pendentes.
+
+- Abra o turno e selecione Atender. Comece um delivery com nome, telefone fictício com DDD e uma pizza. Deixe o endereço em branco por enquanto.
+- Troque para Balcão rápido e selecione uma água. Volte ao primeiro atendimento. A troca salva os dados no banco. Para interromper sem trocar de tela, use Salvar rascunho antes de fechar a janela.
+- Adicione endereço e taxa. Confira os itens em Revisar e confirmar. Apenas essa confirmação gera o pedido, o cadastro por telefone e as fichas por setor. Para reutilizar um endereço em uma nova entrega, informe o telefone, clique em Buscar cliente e escolha o endereço.
+- Em Pedidos, marque cada preparo como pronto e registre o dinheiro recebido uma única vez. Atualize a lista manualmente se usar outra janela. O preparo e o recebimento podem ocorrer em qualquer ordem. Resolva todos os rascunhos, preparos e recebimentos antes do fechamento.
+- A tela Caixa mantém a venda direta de bebidas do piloto anterior, sem envio à produção. Use Atender para pedidos com preparo. Os dois atendimentos gerais e o balcão rápido são espaços de rascunho. A fila de pedidos confirmados é independente.
+
+Esta versão registra pedidos individuais. O número da mesa identifica o destino. Ainda não há conta acumulada por mesa, cancelamento após confirmação, pizza fracionada, impressão por setor, integração com WhatsApp ou painel remoto de cozinha. Os sete produtos são exemplos. Use apenas dados fictícios.

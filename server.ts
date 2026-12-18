@@ -3,7 +3,7 @@ import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {db,sql,lit,run,root} from './db.ts'
 const port=Number(process.env.KIKAS_PORT||47103),host='127.0.0.1:'+port
-const files=new Map(['index.html','caixa.js'].map(n=>['/'+n,readFileSync(new URL('public/'+n,import.meta.url))]))
+const files=new Map(['index.html','caixa.js','pedidos.js'].map(n=>['/'+n,readFileSync(new URL('public/'+n,import.meta.url))]))
 const sessions=new Map<string,{nome:string,exp:number}>()
 let ready=false,failures:number[]=[]
 const hash=(password:string,salt=randomBytes(16).toString('hex'))=>salt+':'+scryptSync(password,salt,32).toString('hex')
@@ -18,7 +18,7 @@ function validate(p:any){
  if(p.acao!=='conferir')requireOk(num(p.valor))
  if(!['abrir','conferir'].includes(p.acao))requireOk(num(p.versao))
  if(p.acao==='fechar')requireOk(num(p.manter))
- if(p.acao==='venda')requireOk(num(p.total)&&Array.isArray(p.itens)&&p.itens.length>0&&p.itens.length<=4&&p.itens.every((x:any)=>num(x.id)&&num(x.q))&&new Set(p.itens.map((x:any)=>x.id)).size===p.itens.length)
+ if(p.acao==='venda')requireOk(num(p.total)&&Array.isArray(p.itens)&&p.itens.length>0&&p.itens.length<=4&&p.itens.every((x:any)=>num(x.id)&&x.id>=1&&x.id<=4&&num(x.q))&&new Set(p.itens.map((x:any)=>x.id)).size===p.itens.length)
 }
 const server=createServer(async(req,res)=>{
  const json=(x:any,status=200)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(x))}
@@ -57,6 +57,43 @@ const server=createServer(async(req,res)=>{
  if(path==='/sair'){sessions.delete(sid);return json({ok:true})}
  if(path==='/estado')return json(JSON.parse(await sql(`SELECT json_build_object('nome','${user.nome}'::text,'catalogo',(SELECT json_agg(produto ORDER BY id) FROM produto),'turnos',(SELECT coalesce(json_agg(resumo ORDER BY id DESC),'[]') FROM resumo));`)))
  if(path==='/detalhe'){requireOk(Number.isSafeInteger(p.id));return json(JSON.parse(await sql(`SELECT coalesce(json_agg(movimento ORDER BY id DESC),'[]') FROM movimento WHERE turno=${p.id};`)))}
+ if(path==='/fila'){
+  requireOk(user.nome==='Matheus')
+  return json(JSON.parse(await sql(`SELECT json_build_object(
+  'ras',coalesce((SELECT json_agg(r ORDER BY lugar) FROM rascunho r WHERE turno=t.id),'[]'),
+  'ped',coalesce((SELECT json_agg(p ORDER BY id) FROM pedido p WHERE turno=t.id),'[]'),
+  'prep',coalesce((SELECT json_agg(a ORDER BY a.id) FROM preparo a JOIN pedido b ON b.id=a.pedido WHERE b.turno=t.id),'[]'),
+  'turno',t.id) FROM turno t WHERE fechado IS NULL;`)||'null'))
+ }
+ if(path==='/cliente'){
+  requireOk(user.nome==='Matheus'&&typeof p.telefone==='string'&&/^[0-9]{10,11}$/.test(p.telefone))
+  return json(JSON.parse(await sql("SELECT row_to_json(c) FROM cliente c WHERE telefone='"+p.telefone+"';")||'null'))
+ }
+ if(path==='/pedido'){
+  const num=(n:any)=>Number.isSafeInteger(n)&&n>=0&&n<=999999999
+  const uuid=(s:any)=>typeof s==='string'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(s)
+  requireOk(uuid(p.chave)&&num(p.turno)&&['guardar','confirmar','descartar','pronto','receber'].includes(p.acao))
+  if(['receber','pronto'].includes(p.acao)){
+   requireOk(num(p.id))
+   if(p.acao==='receber')requireOk(num(p.versao)&&num(p.valor))
+  }else{
+   requireOk([1,2,3].includes(p.lugar)&&(p.revisao===null||uuid(p.revisao)))
+   if(p.acao!=='descartar'){
+    const d=p.dados
+    requireOk(d&&['nome','telefone','endereco','mesa','nota','canal'].every(k=>typeof d[k]==='string'&&d[k].length<=160&&d[k]===d[k].trim()))
+    requireOk(['Balcão','Salão','Retirada','Delivery'].includes(d.canal)&&(p.lugar!==3||d.canal==='Balcão'))
+    requireOk(Array.isArray(d.itens)&&d.itens.length<=7&&d.itens.every((x:any)=>num(x.id)&&x.id>=1&&x.id<=7&&num(x.q)&&x.q>=1&&x.q<=99)&&new Set(d.itens.map((x:any)=>x.id)).size===d.itens.length)
+    if(p.acao==='confirmar'){
+     requireOk(num(p.total)&&d.itens.length,'Adicione um produto.')
+     requireOk(!d.telefone||(/^[0-9]{10,11}$/.test(d.telefone)&&d.nome),'Confira nome e telefone com DDD.')
+     requireOk(d.canal==='Delivery'?d.endereco&&d.telefone&&d.nome&&[200,300,500].includes(d.taxa):d.taxa===0&&!d.endereco,'Confira endereço, telefone e taxa de entrega.')
+     requireOk(d.canal==='Salão'?/^[1-9][0-9]?$/.test(d.mesa):!d.mesa,'Informe o número da mesa.')
+     requireOk(d.canal!=='Retirada'||d.nome,'Informe o nome para retirada.')
+    }else requireOk([0,200,300,500].includes(d.taxa))
+   }
+  }
+  return json(JSON.parse(await sql(`SELECT atendimento('${user.nome}',${lit(p)});`)))
+ }
  if(path==='/salvar'){validate(p);return json(JSON.parse(await sql(`SELECT aplicar('${user.nome}',${lit(p)});`)))}
  return json({},404)
  }catch(e:any){

@@ -33,6 +33,85 @@ FROM turno t LEFT JOIN LATERAL (
  SELECT sum(valor) FILTER(WHERE tipo='venda') vendas,sum(valor) FILTER(WHERE tipo='sangria') saidas,
  sum(valor) FILTER(WHERE tipo='reforço') entradas,count(*) n FROM movimento WHERE turno=t.id
 ) m ON true;
+ALTER TABLE produto ADD COLUMN IF NOT EXISTS setor text NOT NULL DEFAULT 'Bar';
+INSERT INTO produto VALUES (5,'Batata frita',1800,'Fritadeira'),(6,'X-salada',2000,'Chapa'),(7,'Pizza de queijo M',5000,'Pizzaria') ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS cliente(
+ telefone text PRIMARY KEY, nome text NOT NULL, enderecos text[] NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS rascunho(
+ turno bigint REFERENCES turno, lugar int CHECK(lugar BETWEEN 1 AND 3),
+ revisao uuid NOT NULL, dados jsonb NOT NULL, PRIMARY KEY(turno,lugar)
+);
+CREATE TABLE IF NOT EXISTS pedido(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, turno bigint REFERENCES turno NOT NULL,
+ dados jsonb NOT NULL, total bigint NOT NULL, itens jsonb NOT NULL, criado timestamptz NOT NULL DEFAULT now(),
+ pagamento bigint UNIQUE REFERENCES movimento
+);
+CREATE TABLE IF NOT EXISTS preparo(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, pedido bigint NOT NULL REFERENCES pedido,
+ setor text NOT NULL, produto text NOT NULL, quantidade int NOT NULL, pronto timestamptz
+);
+CREATE OR REPLACE FUNCTION atendimento(u text,p jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
+DECLARE
+ k uuid:=(p->>'chave')::uuid; op text:=p->>'acao'; r recibo; t resumo;
+ l int:=(p->>'lugar')::int; d jsonb:=p->'dados'; ras rascunho; ped pedido;
+ soma bigint; lista jsonb; taxa int; tel text:=d->>'telefone'; ender text:=d->>'endereco';
+BEGIN
+ PERFORM pg_advisory_xact_lock(47103);
+ IF u<>'Matheus' THEN RAISE EXCEPTION 'KIKAS Perfil sem autorização.'; END IF;
+ SELECT * INTO r FROM recibo WHERE chave=k;
+ IF FOUND THEN
+  IF r.autor<>u OR r.pedido<>p THEN RAISE EXCEPTION 'KIKAS Chave reutilizada.'; END IF;
+  RETURN r.resposta;
+ END IF;
+ SELECT * INTO t FROM resumo WHERE fechado IS NULL;
+ IF t.id IS NULL OR t.id IS DISTINCT FROM (p->>'turno')::bigint THEN RAISE EXCEPTION 'KIKAS Atualize o turno.'; END IF;
+ r.resposta:='{}';
+ IF op='pronto' THEN
+  UPDATE preparo a SET pronto=now() FROM pedido b WHERE a.pedido=b.id AND b.turno=t.id AND a.id=(p->>'id')::bigint AND a.pronto IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'KIKAS Preparo já atualizado ou inexistente.'; END IF;
+ ELSIF op='receber' THEN
+  SELECT * INTO ped FROM pedido WHERE id=(p->>'id')::bigint AND turno=t.id AND pagamento IS NULL;
+  IF NOT FOUND OR t.versao IS DISTINCT FROM (p->>'versao')::bigint OR (p->>'valor')::bigint NOT BETWEEN ped.total AND ped.total+t.saldo THEN
+   RAISE EXCEPTION 'KIKAS Atualize a lista e confira o valor recebido e o troco disponível.';
+  END IF;
+  lista:=ped.itens;
+  taxa:=(ped.dados->>'taxa')::int;
+  IF taxa>0 THEN lista:=lista||jsonb_build_array(jsonb_build_object('nome','Entrega','preco',taxa,'q',1)); END IF;
+  INSERT INTO movimento(turno,autor,tipo,descricao,valor,recebido,itens)
+   VALUES(t.id,u,'venda',concat(ped.dados->>'canal',' #',ped.id),ped.total,(p->>'valor')::bigint,lista)
+   RETURNING id INTO ped.pagamento;
+  UPDATE pedido SET pagamento=ped.pagamento WHERE id=ped.id;
+  r.resposta:=jsonb_build_object('movimento',ped.pagamento);
+ ELSE
+  SELECT * INTO ras FROM rascunho WHERE turno=t.id AND lugar=l;
+  IF ras.revisao IS DISTINCT FROM (p->>'revisao')::uuid THEN RAISE EXCEPTION 'KIKAS Rascunho alterado em outra tela. Recarregue antes de continuar.'; END IF;
+  IF op='guardar' THEN
+   INSERT INTO rascunho VALUES(t.id,l,k,d) ON CONFLICT(turno,lugar) DO UPDATE SET revisao=k,dados=d;
+  ELSIF op='descartar' THEN
+   DELETE FROM rascunho WHERE turno=t.id AND lugar=l;
+  ELSIF op='confirmar' THEN
+   IF ras.dados IS DISTINCT FROM d THEN RAISE EXCEPTION 'KIKAS Salve antes de confirmar.'; END IF;
+   SELECT sum(c.preco*x.q),jsonb_agg(jsonb_build_object('nome',c.nome,'preco',c.preco,'q',x.q,'setor',c.setor) ORDER BY c.id)
+    INTO soma,lista FROM jsonb_to_recordset(d->'itens') x(id int,q int) JOIN produto c USING(id);
+   IF soma IS NULL OR jsonb_array_length(lista)<>jsonb_array_length(d->'itens') OR soma+(d->>'taxa')::int IS DISTINCT FROM (p->>'total')::bigint THEN
+    RAISE EXCEPTION 'KIKAS Revise os itens e o total.';
+   END IF;
+   IF tel<>'' THEN
+    INSERT INTO cliente VALUES(tel,d->>'nome',CASE WHEN ender='' THEN '{}'::text[] ELSE ARRAY[ender] END)
+    ON CONFLICT(telefone) DO UPDATE SET enderecos=CASE WHEN ender='' OR ender=ANY(cliente.enderecos) THEN cliente.enderecos ELSE array_append(cliente.enderecos,ender) END
+    WHERE lower(cliente.nome)=lower(excluded.nome);
+    IF NOT FOUND THEN RAISE EXCEPTION 'KIKAS Telefone já cadastrado com outro nome. Busque o cliente.'; END IF;
+   END IF;
+   INSERT INTO pedido(turno,dados,total,itens) VALUES(t.id,d,(p->>'total')::bigint,lista) RETURNING id INTO ped.id;
+   INSERT INTO preparo(pedido,setor,produto,quantidade) SELECT ped.id,x.setor,x.nome,x.q FROM jsonb_to_recordset(lista) x(setor text,nome text,q int);
+   DELETE FROM rascunho WHERE turno=t.id AND lugar=l;
+   r.resposta:=jsonb_build_object('pedido',ped.id);
+  ELSE RAISE EXCEPTION 'KIKAS Ação desconhecida.'; END IF;
+ END IF;
+ INSERT INTO recibo VALUES(k,u,p,r.resposta);
+ RETURN r.resposta;
+END $$;
 CREATE OR REPLACE FUNCTION aplicar(u text, p jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE
  k uuid := (p->>'chave')::uuid; op text:=p->>'acao'; r recibo; t resumo; ultimo turno;
@@ -76,6 +155,9 @@ BEGIN
    IF nota='' OR v<=0 OR (op='sangria' AND v>t.saldo) THEN RAISE EXCEPTION 'KIKAS Revise o valor, o saldo e o motivo.'; END IF;
    INSERT INTO movimento(turno,autor,tipo,descricao,valor) VALUES(ref,u,op,nota,v) RETURNING id INTO mov;
   ELSIF op='fechar' THEN
+   IF EXISTS(SELECT FROM rascunho WHERE turno=t.id) OR EXISTS(SELECT FROM pedido p1 LEFT JOIN preparo a ON a.pedido=p1.id WHERE p1.turno=t.id AND (p1.pagamento IS NULL OR a.pronto IS NULL)) THEN
+    RAISE EXCEPTION 'KIKAS Resolva rascunhos, pagamentos e preparos antes de fechar.';
+   END IF;
    IF rem IS NULL OR rem>v OR (v<>t.saldo AND nota='') THEN RAISE EXCEPTION 'KIKAS Confira o fundo e justifique eventual diferença.'; END IF;
    UPDATE turno SET contado=v,esperado=t.saldo,remanescente=rem,fechado=clock_timestamp(),motivo=concat_ws(' • ',nullif(motivo,''),nullif(nota,'')) WHERE id=ref;
   ELSE RAISE EXCEPTION 'KIKAS Ação inválida.'; END IF;
