@@ -1,0 +1,24 @@
+name: Kikas • Teste da atualização privada
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ensaio-atualizacao.yml','windows/ensaio-atualizacao.ps1']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  atualizar:
+    if: github.repository == 'matheusadmin/kikas-pdv' && github.event.repository.private == true && github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Testar atualização de 0.2.3 para 0.2.4
+        shell: pwsh
+        env:
+          KIKAS_RUNNER: ${{ runner.environment }}
+          GH_TOKEN: ${{ github.token }}
+        run: ./windows/ensaio-atualizacao.ps1
