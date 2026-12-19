@@ -24,7 +24,7 @@ const recusa=await fetch(root+'entrega',{method:'POST',body:'{}'})
 console.log('Acesso sem autorização',recusa.status)
 assert.equal(recusa.status,403)
 const {publica}=await publicar('preparar')
-console.log('Chave pública',publica)
+assert.equal(publica,'MCowBQYDK2VwAyEA1QqMvvj1uepVb5x7b4ds9DixmKJpyKfw-tIdwDAeRGc')
 const partes=[]
 for(let start=0;start<data.length;start+=4194304){
  const b=data.subarray(start,start+4194304),s=hash(b)

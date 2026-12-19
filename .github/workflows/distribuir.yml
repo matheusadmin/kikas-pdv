@@ -2,7 +2,7 @@ name: Kikas • Publicação privada
 on:
   push:
     branches: [melhoria/canal-direto]
-    paths: ['.github/workflows/distribuir.yml','distribuicao/enviar.mjs','distribuicao/pacote.json','distribuicao/prova.mjs']
+    paths: ['windows/prova-privada.ps1','.github/workflows/distribuir.yml','distribuicao/enviar.mjs','distribuicao/pacote.json','distribuicao/prova.mjs']
 permissions:
   contents: read
   id-token: write
@@ -42,3 +42,11 @@ jobs:
           node-version: 24
       - name: Validar entrega real do Storage e convite de laboratório
         run: node distribuicao/prova.mjs
+        env:
+          KIKAS_INSTALAR: '1'
+      - name: Atualizar instalação anterior e conferir histórico
+        shell: pwsh
+        env:
+          KIKAS_RUNNER: ${{ runner.environment }}
+          GH_TOKEN: ${{ github.token }}
+        run: ./windows/prova-privada.ps1

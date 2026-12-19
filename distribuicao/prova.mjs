@@ -38,7 +38,7 @@ try{
  console.log('Download Supabase validado',pacote.sha256)
  if(process.env.KIKAS_INSTALAR){
   copyFileSync(exe,join(process.env.RUNNER_TEMP,'Kikas-Piloto.exe'))
-  copyFileSync(join(temp,'canal-local'),join(process.env.RUNNER_TEMP,'canal-local'))
+
  }}finally{rmSync(dirname(exe),{recursive:true})}
  writeFileSync(join(temp,'package.json'),'{"version":"'+pacote.versao+'"}')
  const segundo=mkdtempSync(join(temp,'outro-'))
@@ -48,4 +48,10 @@ try{
  const atual=await import('../canal.mjs')
  assert.equal((await atual.canal(temp).consultar()).fase,'atual')
  console.log('OK nova consulta autorizada sem convite')
+ if(process.env.KIKAS_INSTALAR){
+  const novo=randomBytes(32).toString('hex')
+  const r2=await fetch(url,{method:'POST',redirect:'error',headers:{'X-Publicador':value,'X-Etapa':'teste','X-Teste':hash(novo)},body:'{}'})
+  assert.equal(r2.status,200)
+  writeFileSync(join(process.env.RUNNER_TEMP,'Kikas.ativar'),novo)
+ }
 }finally{rmSync(temp,{recursive:true,force:true})}
