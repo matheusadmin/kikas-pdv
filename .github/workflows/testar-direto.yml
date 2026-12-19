@@ -37,4 +37,5 @@ jobs:
           $env:ProgramW6432=$env:RUNNER_TEMP
           $env:ProgramFiles=$env:RUNNER_TEMP
           if($env:GH_TOKEN -or $env:GITHUB_TOKEN -or (Get-Command gh.exe -ErrorAction SilentlyContinue)){throw 'Ambiente não isolado'}
+          & $node distribuicao/teste.mjs
           & $node teste-canal.mjs Kikas-Setup-0.2.4.exe
