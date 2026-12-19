@@ -1,13 +1,12 @@
 // Atende somente o canal de leitura do piloto. O cliente não escolhe caminhos.
-import {timingSafeEqual,createHash} from 'node:crypto'
+import {createHash} from 'node:crypto'
 export function entrega({bucket,autorizacao}){
  const responder=(status,data={})=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
  return async req=>{
   if(req.method!=='POST')return responder(405)
   const chave=req.headers.get('x-kikas-acesso')||''
-  if(!/^[a-f0-9]{64}$/.test(autorizacao||''))return responder(503)
-  const digest=createHash('sha256').update(chave).digest()
-  if(!/^[a-f0-9]{64}$/.test(chave)||!timingSafeEqual(digest,Buffer.from(autorizacao,'hex')))return responder(403)
+  const digest=createHash('sha256').update(chave).digest('hex')
+  if(!/^[a-f0-9]{64}$/.test(chave)||!await autorizacao(digest))return responder(403)
   try{
    const {data,error}=await bucket.download('piloto/manifesto.json')
    if(error||!data||data.size>32768)return responder(503)

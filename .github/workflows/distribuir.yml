@@ -1,0 +1,29 @@
+name: Kikas • Publicação privada
+on:
+  push:
+    branches: [melhoria/canal-direto]
+    paths: ['.github/workflows/distribuir.yml','distribuicao/enviar.mjs','distribuicao/pacote.json']
+permissions:
+  contents: read
+  id-token: write
+concurrency: kikas-distribuir
+jobs:
+  publicar:
+    if: github.repository_id == '1501844284' && github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Obter piloto aprovado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(jq -r .versao distribuicao/pacote.json)
+          gh release download "v$v-piloto.1" -p "Kikas-Setup-$v.exe" -R "$GITHUB_REPOSITORY"
+      - name: Conferir e distribuir
+        run: node distribuicao/enviar.mjs

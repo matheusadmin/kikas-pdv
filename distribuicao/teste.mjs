@@ -18,7 +18,7 @@ const bucket={
   return {data:paths.map((path,i)=>({path,signedUrl:'https://teste.invalid/'+i})).reverse()}
  }
 }
-const fn=entrega({bucket,autorizacao})
+const fn=entrega({bucket,autorizacao:async h=>h===autorizacao})
 const enviar=(valor,method='POST')=>fn(new Request('https://teste.invalid/?path=privado',{method,headers:{'X-Kikas-Acesso':valor}}))
 assert.equal((await enviar(chave,'GET')).status,405)
 assert.equal((await enviar('')).status,403)
