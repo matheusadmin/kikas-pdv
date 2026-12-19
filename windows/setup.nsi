@@ -4,7 +4,7 @@ SetCompressor /SOLID zlib
 CRCCheck force
 !include "MUI2.nsh"
 !include "x64.nsh"
-!define VERSION "0.2.4"
+!define VERSION "0.2.5"
 !define REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\KikasTreino"
 Name "Kikas • Treinamento ${VERSION}"
 !ifdef NATIVO
@@ -13,7 +13,7 @@ OutFile "${OUT}\Kikas-Setup-${VERSION}.exe"
 OutFile "${OUT}/Kikas-Setup-${VERSION}.exe"
 !endif
 InstallDir "$LOCALAPPDATA\KikasPiloto\app-${VERSION}"
-VIProductVersion "0.2.4.0"
+VIProductVersion "0.2.5.0"
 VIAddVersionKey "ProductName" "Kikas Treinamento"
 VIAddVersionKey "FileDescription" "Instalador do caixa local da Kikas"
 VIAddVersionKey "FileVersion" "${VERSION}"
@@ -72,6 +72,8 @@ Section "Caixa"
   MessageBox MB_ICONSTOP "Instalação interrompida. Confira o Microsoft Visual C++ Redistributable x64 e o arquivo instalacao.log em KikasPiloto. Não apague os dados."
   Abort
  ${EndIf}
+ IfFileExists "$EXEDIR\Kikas.ativar" 0 +2
+ CopyFiles /SILENT "$EXEDIR\Kikas.ativar" "$LOCALAPPDATA\KikasPiloto"
  WriteUninstaller "$INSTDIR\desinstalar.exe"
  CreateDirectory "$SMPROGRAMS\Kikas Treinamento"
  CreateShortCut "$DESKTOP\Kikas - Treinamento.lnk" "$INSTDIR\Kikas.exe"

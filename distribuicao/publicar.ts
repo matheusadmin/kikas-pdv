@@ -9,7 +9,7 @@ const jwks=createRemoteJWKSet(new URL(emissor+'/.well-known/jwks'))
 const bucket='kikas-versoes',arquivos=db.storage.from(bucket)
 const ok=(v:unknown)=>{if(!v)throw Error('invalido')}
 const responder=(d:object,status=200)=>Response.json(d,{status,headers:{'Cache-Control':'no-store'}})
-const etapas=['preparar','bloco','publicar']
+const etapas=['preparar','bloco','publicar','teste']
 const formato=/^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/
 const hash=/^[a-f0-9]{64}$/
 const numero=(v:string)=>v.split('.').reduce((a,b)=>a*10000+Number(b),0)
@@ -25,6 +25,12 @@ Deno.serve(async req=>{
  }catch{return responder({erro:'identidade'},403)}
  let passo=etapa
  try{
+  if(etapa==='teste'){
+   const resumo=req.headers.get('x-teste')
+   const r=await db.rpc('kikas_teste',{resumo})
+   ok(r.data===true)
+   return responder({ok:true})
+  }
   if(etapa==='preparar'){
    passo='bucket'
    const b=await db.storage.getBucket(bucket)

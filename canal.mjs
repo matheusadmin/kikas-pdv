@@ -1,5 +1,5 @@
-import {createHash,createPublicKey,verify} from 'node:crypto'
-import {createReadStream,createWriteStream,existsSync,readFileSync} from 'node:fs'
+import {randomBytes,createHash,createPublicKey,verify} from 'node:crypto'
+import {createReadStream,createWriteStream,existsSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import {mkdir,rename,rm,mkdtemp} from 'node:fs/promises'
 import {pipeline} from 'node:stream/promises'
 import {join} from 'node:path'
@@ -31,16 +31,27 @@ export function verificar(m,publica){
   exigir(key.asymmetricKeyType==='ed25519'&&verify(null,mensagem(m),key,Buffer.from(m.assinatura,'base64')))
  }catch{throw Error('INVALIDA')}
 }
-function config(){
- const arquivo=new URL('./distribuicao.json',import.meta.url)
- if(!existsSync(arquivo))throw Error('CONFIG')
- return JSON.parse(readFileSync(arquivo,'utf8'))
+function config(pasta){
+ const arquivo=join(pasta,'canal-local')
+ const convite=join(pasta,'Kikas.ativar')
+ const codigo=existsSync(convite)?readFileSync(convite,'utf8').trim():null
+ if(!existsSync(arquivo)){
+  if(!codigo||!/^[a-f0-9]{64}$/.test(codigo))throw Error('CONFIG')
+  writeFileSync(arquivo,randomBytes(32).toString('hex'),{flag:'wx',mode:0o600})
+ }
+ const acesso=readFileSync(arquivo,'utf8').trim()
+ if(!/^[a-f0-9]{64}$/.test(acesso))throw Error('CONFIG')
+ return {
+  url:'https://vgurnufocevnrqlwxiyr.supabase.co/functions/v1/entrega',
+  publica:'MCowBQYDK2VwAyEA1QqMvvj1uepVb5x7b4ds9DixmKJpyKfw-tIdwDAeRGc',acesso,codigo,
+  registrado(){if(codigo)try{unlinkSync(convite)}catch{}}
+ }
 }
 async function consultarFonte(c,signal){
  const url=new URL(c.url)
  exigir(url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash)
  const r=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(20000)]),
-  headers:{'Content-Type':'application/json','X-Kikas-Acesso':c.acesso},body:'{}'})
+  headers:{'Content-Type':'application/json','X-Kikas-Acesso':c.acesso,...(c.codigo?{'X-Kikas-Convite':c.codigo}:{})},body:'{}'})
  if(r.status===401||r.status===403)throw Error('ACESSO')
  if(!r.ok)throw Error('REDE')
  let n=0
@@ -95,9 +106,10 @@ export function canal(pasta,{configurar=config,consultarFonteRemota=consultarFon
   estado={fase:'consultando'}
   let parcial
   try{
-   const c=configurar()
+   const c=configurar(pasta)
    const {manifesto:m,links}=await consultarFonteRemota(c,ativo.signal)
    verificar(m,c.publica)
+   c.registrado?.()
    if(numero(m.versao)<=numero(pkg.version)){estado={fase:'atual'};return status()}
    const nome='Kikas-Setup-'+m.versao+'.exe',tamanho=m.tamanho
    estado={fase:'baixando',versao:m.versao,percentual:0}
