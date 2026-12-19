@@ -5,6 +5,7 @@ on:
     paths: ['windows/prova-privada.ps1','.github/workflows/distribuir.yml','distribuicao/enviar.mjs','distribuicao/pacote.json','distribuicao/prova.mjs']
 permissions:
   contents: read
+  actions: read
   id-token: write
 concurrency: kikas-distribuir
 jobs:
@@ -24,8 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v=$(jq -r .versao distribuicao/pacote.json)
-          gh release download "v$v-piloto.1" -p "Kikas-Setup-$v.exe" -R "$GITHUB_REPOSITORY"
+          gh run download "$(jq -r .run distribuicao/pacote.json)" -n "$(jq -r .artefato distribuicao/pacote.json)" -R "$GITHUB_REPOSITORY"
       - name: Conferir e distribuir
         if: github.event.head_commit.message != 'Testar apenas a entrega privada no Windows'
         run: node distribuicao/enviar.mjs
