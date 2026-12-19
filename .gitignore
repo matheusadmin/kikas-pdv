@@ -6,3 +6,6 @@ dados/
 *.zip
 node_modules/
 janela/target/
+
+distribuicao.json
+*.pem

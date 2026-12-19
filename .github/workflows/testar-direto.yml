@@ -1,0 +1,40 @@
+name: Kikas • Canal direto isolado
+on:
+  push:
+    branches: [melhoria/canal-direto]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Separar instalador de referência para o laboratório
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.2.4-piloto.1 --repo $env:GITHUB_REPOSITORY --pattern Kikas-Setup-0.2.4.exe
+          if ((Get-FileHash Kikas-Setup-0.2.4.exe).Hash -ne '13934683662ba7f80825ee97388a67426011e61f3418dd3ac62b36401e84de2b'){throw 'Arquivo inesperado'}
+      - name: Testar HTTPS local sem conta, CLI ou token no cliente
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$true
+          $env:KIKAS_TESTE_KEY="$env:RUNNER_TEMP\chave.pem"
+          $env:KIKAS_TESTE_CERT="$env:RUNNER_TEMP\cert.pem"
+          $env:NODE_EXTRA_CA_CERTS=$env:KIKAS_TESTE_CERT
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout $env:KIKAS_TESTE_KEY -out $env:KIKAS_TESTE_CERT -subj '/CN=localhost' -addext 'subjectAltName=IP:127.0.0.1' -days 1
+          $node=(Get-Command node.exe).Source
+          $env:PATH="$env:SystemRoot\System32"
+          $env:ProgramW6432=$env:RUNNER_TEMP
+          $env:ProgramFiles=$env:RUNNER_TEMP
+          if($env:GH_TOKEN -or $env:GITHUB_TOKEN -or (Get-Command gh.exe -ErrorAction SilentlyContinue)){throw 'Ambiente não isolado'}
+          & $node teste-canal.mjs Kikas-Setup-0.2.4.exe

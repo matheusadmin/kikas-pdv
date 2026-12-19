@@ -158,10 +158,10 @@ function exibirVersao(){
  const local=$('#canal')
  const pronta=versao.fase==='pronta'
  const mensagens={
-  consultando:'Consultando o GitHub…',baixando:'Baixando a versão '+versao.versao+' · '+versao.percentual+'% recebido',
-  atual:'Nenhuma versão mais recente disponível.',cli:'GitHub CLI ausente. Instale-o em Arquivos de Programas e conecte a conta autorizada.',
+  consultando:'Consultando atualizações…',baixando:'Baixando a versão '+versao.versao+' · '+versao.percentual+'% recebido',
+  atual:'Nenhuma versão mais recente disponível.',config:'Canal de atualização ainda não configurado.',acesso:'Acesso ao canal recusado. Solicite a revisão da autorização deste caixa.',
   invalida:'Não foi possível validar o pacote. Instalação bloqueada.',
-  indisponivel:'Consulta indisponível. Confira a internet e o acesso do GitHub CLI ao repositório privado.',
+  indisponivel:'Não foi possível acessar as atualizações. Confira a internet e tente novamente. O caixa continua disponível.',
   pronta:'Versão '+versao.versao+' baixada e verificada.'
  }
  const acao=t?'<small>Feche o turno para atualizar.</small>':btn('instalar','Atualizar agora','primary')
