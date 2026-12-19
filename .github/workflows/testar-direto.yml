@@ -1,6 +1,7 @@
 name: Kikas • Canal direto isolado
 on:
   push:
+    paths: [canal.mjs, teste-canal.mjs, windows/partes.mjs, distribuicao/entrega.mjs, distribuicao/teste.mjs, .github/workflows/testar-direto.yml]
     branches: [melhoria/canal-direto]
   workflow_dispatch:
 permissions:

@@ -2,7 +2,7 @@ name: Kikas • Publicação privada
 on:
   push:
     branches: [melhoria/canal-direto]
-    paths: ['.github/workflows/distribuir.yml','distribuicao/enviar.mjs','distribuicao/pacote.json']
+    paths: ['.github/workflows/distribuir.yml','distribuicao/enviar.mjs','distribuicao/pacote.json','distribuicao/prova.mjs']
 permissions:
   contents: read
   id-token: write
@@ -20,10 +20,25 @@ jobs:
         with:
           node-version: 24
       - name: Obter piloto aprovado
+        if: github.event.head_commit.message != 'Testar apenas a entrega privada no Windows'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=$(jq -r .versao distribuicao/pacote.json)
           gh release download "v$v-piloto.1" -p "Kikas-Setup-$v.exe" -R "$GITHUB_REPOSITORY"
       - name: Conferir e distribuir
+        if: github.event.head_commit.message != 'Testar apenas a entrega privada no Windows'
         run: node distribuicao/enviar.mjs
+  prova:
+    needs: publicar
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validar entrega real do Storage e convite de laboratório
+        run: node distribuicao/prova.mjs
