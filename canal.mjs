@@ -1,4 +1,3 @@
-import {spawn} from 'node:child_process'
 import {createHash,createPublicKey,verify} from 'node:crypto'
 import {createReadStream,createWriteStream,existsSync} from 'node:fs'
 import {Readable} from 'node:stream'
@@ -6,7 +5,6 @@ import {mkdir,rename,rm,mkdtemp} from 'node:fs/promises'
 import {pipeline} from 'node:stream/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {once} from 'node:events'
 import pkg from './package.json' with {type:'json'}
 
 const repo='matheusadmin/kikas-pdv'
