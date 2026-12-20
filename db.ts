@@ -33,7 +33,7 @@ export async function sql(s:string):Promise<string>{
   const firstRow:unknown[]|undefined=last?.rows[0]
   const firstValue:unknown=firstRow?.[0]
   if(firstValue==null)return ''
-  return typeof firstValue==='object'?JSON.stringify(firstValue):String(firstValue)
+  return typeof firstValue==='object'?(JSON.stringify(firstValue)??''):String(firstValue)
  }finally{await client.end()}
 }
 export const lit=(x:unknown)=>"convert_from(decode('"+Buffer.from(JSON.stringify(x)).toString('base64')+"','base64'),'UTF8')::jsonb"
