@@ -20,6 +20,8 @@ npm.cmd ci --ignore-scripts --no-audit --no-fund
 & $node teste-assinatura.mjs
 & $node teste-canal.mjs
 & $node teste-desktop.mjs
+& $node teste.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes integrados de banco, caixa, pedidos e backup' }
 if ($env:GITHUB_ACTIONS -ne 'true') { return }
 if (Test-Path "$env:LOCALAPPDATA\KikasPiloto") { throw 'Necessária máquina descartável limpa' }
 $stage = Join-Path $base 'stage'
