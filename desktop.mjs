@@ -3,11 +3,20 @@ import {fileURLToPath} from 'node:url'
 import {spawn} from 'node:child_process'
 import {setTimeout as esperar} from 'node:timers/promises'
 import {appendFileSync} from 'node:fs'
+import {adquirirInstancia} from './instancia.mjs'
+
 const dir=dirname(fileURLToPath(import.meta.url))
 const pasta=join(process.env.LOCALAPPDATA,'KikasPiloto')
 Object.assign(process.env,{KIKAS_INTERNO:'1',KIKAS_INSTALADO:'1',KIKAS_HOME:join(pasta,'dados'),
  KIKAS_PG:join(dir,'pgsql','bin'),KIKAS_PGPORT:'55473',KIKAS_PORT:'47103'})
 const modo=process.argv[2]
+let instancia
+let janela
+let mostrarPendente=false
+const mostrar=()=>{
+ if(janela?.stdin.writable)janela.stdin.write('mostrar\n')
+ else mostrarPendente=true
+}
 try{
  if(modo==='atualizar'){
   const {atualizar}=await import('./atualizar.mjs')
@@ -16,10 +25,10 @@ try{
   const {manter}=await import('./manutencao.mjs')
   await manter(modo)
  }else if(modo==='abrir'){
-  process.env.KIKAS_JANELA='1'
-  const url='http://127.0.0.1:47103'
-  const outra=await fetch(url+'/mostrar',{method:'POST',headers:{origin:url,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(1200)}).then(r=>r.ok).catch(()=>false)
-  if(!outra){
+  process.on('kikas-mostrar',mostrar)
+  instancia=await adquirirInstancia(Number(process.env.KIKAS_LOCK_PORT||47102),()=>process.emit('kikas-mostrar'))
+  if(instancia.dono){
+   process.env.KIKAS_JANELA='1'
    const caixa=await import('./server.ts')
    for(let i=0;i<240&&!caixa.iniciado()&&!process.exitCode;i++)await esperar(250)
    if(!caixa.iniciado())throw Error('INICIO')
@@ -27,11 +36,11 @@ try{
    const updates=canal(pasta)
    caixa.registrarCanal(updates)
    void updates.consultar()
-   const janela=spawn(join(dir,'kikas-janela.exe'),[],{cwd:dir,stdio:['pipe','ignore','ignore']})
+   janela=spawn(join(dir,'kikas-janela.exe'),[],{cwd:dir,stdio:['pipe','ignore','ignore']})
    janela.stdin.on('error',()=>{})
+   if(mostrarPendente)mostrar()
    process.on('kikas-modo',painel=>janela.stdin.write(painel?'painel\n':'login\n'))
    process.on('kikas-tela',()=>janela.stdin.write('tela\n'))
-   process.on('kikas-mostrar',()=>janela.stdin.write('mostrar\n'))
    process.on('kikas-fechar',()=>janela.stdin.end('fechar\n'))
    let resultado
    try{
@@ -50,5 +59,8 @@ try{
  }else throw Error('MODO')
 }catch(e){
  appendFileSync(join(pasta,'instalacao.log'),new Date().toISOString()+' '+modo+' '+String(e.message).split('\n')[0].slice(0,200)+'\n')
- process.exit(e.message==='WEBVIEW2'?25:e.message==='EM_USO'?21:e.message==='TURNO_ABERTO'?22:e.message==='SEM_CHAVE'?24:23)
+ process.exitCode=e.message==='WEBVIEW2'?25:e.message==='EM_USO'?21:e.message==='TURNO_ABERTO'?22:e.message==='SEM_CHAVE'?24:e.message==='INSTANCIA_OCUPADA'?26:23
+}finally{
+ process.off('kikas-mostrar',mostrar)
+ if(instancia?.dono)await instancia.fechar()
 }
