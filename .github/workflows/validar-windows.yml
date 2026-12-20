@@ -2,7 +2,7 @@ name: Kikas • Janela Windows
 on:
   workflow_dispatch:
   push:
-    branches: [melhoria/canal-direto]
+    branches: [melhoria/canal-direto, fix/0.2.5-instancia-unica]
     paths: ['.github/workflows/validar-windows.yml', 'windows/validar.ps1', 'windows/launcher.nsi', 'janela/**', 'desktop.mjs', 'instancia.mjs', 'teste-instancia.mjs', 'package.json']
 permissions:
   contents: read
