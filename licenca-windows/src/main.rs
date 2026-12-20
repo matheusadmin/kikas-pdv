@@ -127,7 +127,7 @@ mod cng {
         Ok((provider, key))
     }
 
-    fn b64url(bytes: &[u8]) -> String {
+    pub(super) fn b64url(bytes: &[u8]) -> String {
         const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
         let mut out = String::with_capacity((bytes.len() * 4 + 2) / 3);
         for chunk in bytes.chunks(3) {
