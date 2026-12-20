@@ -1,0 +1,190 @@
+const encoder = new TextEncoder();
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+    },
+  });
+}
+
+function b64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function fromB64url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+async function sha256(value) {
+  return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
+}
+
+function validJwk(jwk) {
+  return jwk && jwk.kty === "OKP" && jwk.crv === "Ed25519"
+    && typeof jwk.x === "string" && /^[A-Za-z0-9_-]{43}$/.test(jwk.x)
+    && Object.keys(jwk).every((key) => ["kty", "crv", "x", "ext", "key_ops"].includes(key));
+}
+
+async function verifyDeviceProof(jwk, message, signature) {
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "Ed25519" }, false, ["verify"]);
+  return crypto.subtle.verify({ name: "Ed25519" }, key, fromB64url(signature), encoder.encode(message));
+}
+
+async function signLicense(payload, privateKeyB64) {
+  if (!privateKeyB64) throw new Error("SIGNING_KEY_NOT_CONFIGURED");
+  const privateKey = await crypto.subtle.importKey(
+    "pkcs8",
+    fromB64url(privateKeyB64),
+    { name: "Ed25519" },
+    false,
+    ["sign"],
+  );
+  const encodedPayload = b64url(encoder.encode(JSON.stringify(payload)));
+  const signature = await crypto.subtle.sign({ name: "Ed25519" }, privateKey, encoder.encode(encodedPayload));
+  return `${encodedPayload}.${b64url(new Uint8Array(signature))}`;
+}
+
+async function activate(request, env) {
+  if (!env.DB) return json({ error: "SERVICE_NOT_CONFIGURED" }, 503);
+  const length = Number(request.headers.get("content-length") || 0);
+  if (length > 8192) return json({ error: "REQUEST_TOO_LARGE" }, 413);
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "INVALID_JSON" }, 400);
+  }
+
+  const code = typeof body.code === "string" ? body.code.trim() : "";
+  const installationId = typeof body.installationId === "string" ? body.installationId : "";
+  const publicKey = body.publicKey;
+  const proof = typeof body.proof === "string" ? body.proof : "";
+  if (!/^[A-Z0-9-]{20,80}$/.test(code)
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(installationId)
+      || !validJwk(publicKey)
+      || !/^[A-Za-z0-9_-]{80,100}$/.test(proof)) {
+    return json({ error: "INVALID_ACTIVATION_REQUEST" }, 400);
+  }
+
+  const canonicalJwk = JSON.stringify({ kty: "OKP", crv: "Ed25519", x: publicKey.x });
+  const fingerprint = await sha256(canonicalJwk);
+  const codeHash = await sha256(code.toUpperCase());
+  const nonce = typeof body.nonce === "string" ? body.nonce : "";
+  if (!/^[A-Za-z0-9_-]{32,80}$/.test(nonce)) return json({ error: "INVALID_ACTIVATION_REQUEST" }, 400);
+
+  const proofMessage = [codeHash, installationId, fingerprint, nonce, "KIKAS-ACTIVATE-V1"].join("\n");
+  try {
+    if (!(await verifyDeviceProof(publicKey, proofMessage, proof))) {
+      return json({ error: "DEVICE_PROOF_INVALID" }, 401);
+    }
+  } catch {
+    return json({ error: "DEVICE_PROOF_INVALID" }, 401);
+  }
+
+  const license = await env.DB.prepare(
+    "SELECT id, status, active_installation_id, expires_at FROM licenses WHERE code_hash = ? LIMIT 1",
+  ).bind(codeHash).first();
+
+  if (!license || license.status !== "active") return json({ error: "LICENSE_NOT_AVAILABLE" }, 403);
+  if (license.expires_at && Date.parse(license.expires_at) <= Date.now()) {
+    return json({ error: "LICENSE_EXPIRED" }, 403);
+  }
+  if (license.active_installation_id && license.active_installation_id !== installationId) {
+    return json({ error: "LICENSE_ALREADY_ACTIVATED", transfer_required: true }, 409);
+  }
+
+  const now = new Date().toISOString();
+  const eventId = crypto.randomUUID();
+  const statements = [
+    env.DB.prepare(
+      `UPDATE licenses
+       SET active_installation_id = ?, updated_at = ?
+       WHERE id = ? AND status = 'active'
+         AND (active_installation_id IS NULL OR active_installation_id = ?)`,
+    ).bind(installationId, now, license.id, installationId),
+    env.DB.prepare(
+      `INSERT INTO installations
+         (id, license_id, public_key_jwk, public_key_fingerprint, status, activated_at, last_seen_at)
+       SELECT ?, ?, ?, ?, 'active', ?, ?
+       WHERE EXISTS (
+         SELECT 1 FROM licenses
+         WHERE id = ? AND status = 'active' AND active_installation_id = ?
+       )
+       ON CONFLICT(id) DO UPDATE SET last_seen_at = excluded.last_seen_at
+       WHERE installations.license_id = excluded.license_id
+         AND installations.public_key_fingerprint = excluded.public_key_fingerprint
+         AND installations.status = 'active'`,
+    ).bind(installationId, license.id, canonicalJwk, fingerprint, now, now, license.id, installationId),
+    env.DB.prepare(
+      `INSERT INTO license_events
+         (id, license_id, installation_id, event_type, actor_type, reason_code)
+       SELECT ?, ?, ?, 'activation_succeeded', 'system', 'device_bound'
+       WHERE EXISTS (
+         SELECT 1 FROM installations
+         WHERE id = ? AND license_id = ? AND status = 'active'
+           AND public_key_fingerprint = ?
+       )`,
+    ).bind(eventId, license.id, installationId, installationId, license.id, fingerprint),
+  ];
+
+  try {
+    await env.DB.batch(statements);
+  } catch {
+    return json({ error: "ACTIVATION_CONFLICT" }, 409);
+  }
+
+  const installed = await env.DB.prepare(
+    "SELECT public_key_fingerprint, status FROM installations WHERE id = ? AND license_id = ?",
+  ).bind(installationId, license.id).first();
+  if (!installed || installed.status !== "active" || installed.public_key_fingerprint !== fingerprint) {
+    return json({ error: "ACTIVATION_CONFLICT" }, 409);
+  }
+
+  const issuedAt = new Date().toISOString();
+  const licensePayload = {
+    format: 1,
+    issuer: "kikas-pdv",
+    licenseId: license.id,
+    installationId,
+    deviceKeyFingerprint: fingerprint,
+    issuedAt,
+    expiresAt: license.expires_at || null,
+  };
+
+  let signedLicense;
+  try {
+    signedLicense = await signLicense(licensePayload, env.LICENSE_SIGNING_PRIVATE_KEY_PKCS8_B64);
+  } catch {
+    return json({ error: "LICENSE_ISSUER_NOT_CONFIGURED" }, 503);
+  }
+
+  return json({ license: signedLicense, payload: licensePayload });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/health") {
+      return json({ service: "kikas-activation", status: "ok" });
+    }
+    if (request.method === "POST" && url.pathname === "/v1/activate") {
+      try {
+        return await activate(request, env);
+      } catch {
+        return json({ error: "INTERNAL_ERROR" }, 500);
+      }
+    }
+    return json({ error: "NOT_FOUND" }, 404);
+  },
+};
