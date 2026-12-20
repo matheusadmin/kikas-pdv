@@ -28,19 +28,19 @@ ALTER TABLE operador ADD CONSTRAINT operador_papel_check CHECK(papel IN ('caixa'
 CREATE OR REPLACE FUNCTION kikas_salt(p_nome text) RETURNS text
 LANGUAGE sql SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
  SELECT substring(segredo FROM '^([^:]+):')
  FROM public.operador
  WHERE nome=p_nome AND ativo
-$;
+$$;
 CREATE OR REPLACE FUNCTION kikas_validar(p_nome text,p_hash text) RETURNS text
 LANGUAGE sql SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
  SELECT papel
  FROM public.operador
  WHERE nome=p_nome AND ativo AND segredo=p_hash
-$;
+$$;
 REVOKE ALL ON FUNCTION kikas_salt(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION kikas_validar(text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION kikas_salt(text) TO kikas_local;
