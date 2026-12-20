@@ -1,6 +1,7 @@
 import {spawn} from 'node:child_process'
 import {createHash,createPublicKey,verify} from 'node:crypto'
 import {createReadStream,createWriteStream,existsSync} from 'node:fs'
+import {Readable} from 'node:stream'
 import {mkdir,rename,rm,mkdtemp} from 'node:fs/promises'
 import {pipeline} from 'node:stream/promises'
 import {join} from 'node:path'
@@ -15,39 +16,43 @@ const prefixo='Kikas win64 '
 export function verificar(m,run,jobs){
  exigir(run.id===m.run&&run.path==='.github/workflows/validar-windows.yml'&&run.event==='push'&&
   run.head_branch==='main'&&run.conclusion==='success'&&run.repository?.full_name===repo&&
-  run.repository.private===true&&run.head_sha===m.commit)
+  run.head_sha===m.commit)
  const job=jobs.find(j=>j.name.startsWith(prefixo)&&j.conclusion==='success'&&j.run_id===run.id)
  exigir(job&&jobs.some(j=>j.name==='piloto'&&j.conclusion==='success'&&j.run_id===run.id))
  const key=createPublicKey({key:Buffer.from(job.name.slice(prefixo.length),'base64url'),format:'der',type:'spki'})
  exigir(key.asymmetricKeyType==='ed25519'&&/^[a-f0-9]{64}$/.test(m.sha256)&&
   verify(null,Buffer.from(['Kikas-Piloto-win64',m.versao,m.sha256,m.run,m.commit,''].join('\n')),key,Buffer.from(m.assinatura,'base64')))
 }
+const api='https://api.github.com/repos/'+repo
+const cabecalho={Accept:'application/vnd.github+json','User-Agent':'Kikas-Piloto','X-GitHub-Api-Version':'2022-11-28'}
 async function github(rota,signal,arquivo,progresso){
- const gh=join(process.env.ProgramW6432||process.env.ProgramFiles||'C:\\Program Files','GitHub CLI','gh.exe')
- if(!existsSync(gh))throw Error('CLI')
- const env={...process.env,GH_PROMPT_DISABLED:'1',GH_NO_UPDATE_NOTIFIER:'1',GH_NO_EXTENSION_UPDATE_NOTIFIER:'1'}
- for(const k of Object.keys(env))if(/^(GH_TOKEN|GITHUB_TOKEN|GH_DEBUG|GH_HOST)$/i.test(k))delete env[k]
- const args=['api','--hostname','github.com','repos/'+repo+'/'+rota]
- if(arquivo||rota.startsWith('releases/assets/'))args.push('-H','Accept: application/octet-stream')
- const child=spawn(gh,args,{env,windowsHide:true,stdio:['ignore','pipe','ignore'],signal:AbortSignal.any([signal,AbortSignal.timeout(arquivo?240000:20000)])})
- const fim=once(child,'close')
- const partes=[]
+ const url=rota.startsWith('http')?rota:api+'/'+rota
+ const r=await fetch(url,{
+  signal:AbortSignal.any([signal,AbortSignal.timeout(arquivo?240000:20000)]),
+  headers:arquivo?{...cabecalho,Accept:'application/octet-stream'}:cabecalho,
+  redirect:'follow'
+ })
+ if(!r.ok)throw Error('REDE')
  let n=0
- const ler=async function*(stream){
-  for await(const chunk of stream){
-   n+=chunk.length
-   exigir(n<=(arquivo?400000000:2000000))
-   progresso?.(n)
-   yield chunk
+ const limite=arquivo?400000000:2000000
+ const fluxo=new ReadableStream({
+  async start(c){
+   const leitor=r.body.getReader()
+   for(;;){
+    const {done,value}=await leitor.read()
+    if(done)break
+    n+=value.length
+    exigir(n<=limite)
+    progresso?.(n)
+    c.enqueue(value)
+   }
+   c.close()
   }
- }
- try{
-  const copia=arquivo?pipeline(child.stdout,ler,createWriteStream(arquivo,{flags:'wx'})):
-   pipeline(child.stdout,ler,async stream=>{for await(const chunk of stream)partes.push(chunk)})
-  const [[code]]=await Promise.all([fim,copia])
-  if(code!==0)throw Error('REDE')
-  return arquivo?null:JSON.parse(Buffer.concat(partes).toString('utf8'))
- }finally{if(child.exitCode===null)child.kill()}
+ })
+ if(arquivo){await pipeline(Readable.fromWeb(fluxo),createWriteStream(arquivo,{flags:'wx'}));return null}
+ const partes=[]
+ for await(const parte of Readable.fromWeb(fluxo))partes.push(parte)
+ return JSON.parse(Buffer.concat(partes).toString('utf8'))
 }
 async function confere(path,hash,tamanho){
  const h=createHash('sha256')
