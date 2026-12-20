@@ -4,10 +4,10 @@ import {readFileSync} from 'node:fs'
 import {db,sql,lit,run,root} from './db.ts'
 const port=Number(process.env.KIKAS_PORT||47103),host='127.0.0.1:'+port
 const files=new Map(['index.html','caixa.js','pedidos.js'].map(n=>['/'+n,readFileSync(new URL('public/'+n,import.meta.url))]))
-const sessions=new Map<string,{nome:string,exp:number}>()
+const sessions=new Map<string,{nome:string,papel:string,exp:number}>()
 let ready=false,failures:number[]=[]
 const hash=(password:string,salt=randomBytes(16).toString('hex'))=>salt+':'+scryptSync(password,salt,32).toString('hex')
-const who=['Matheus','Proprietária']
+const textLit=(value:string)=>`(${lit(value)}#>>'{}')`
 function requireOk(condition:unknown,msg='Revise os dados informados.'){if(!condition)throw Error('KIKAS '+msg)}
 function validate(p:any){
  requireOk(typeof p.chave==='string'&&/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(p.chave))
@@ -18,7 +18,7 @@ function validate(p:any){
  if(p.acao!=='conferir')requireOk(num(p.valor))
  if(!['abrir','conferir'].includes(p.acao))requireOk(num(p.versao))
  if(p.acao==='fechar')requireOk(num(p.manter))
- if(p.acao==='venda')requireOk(num(p.total)&&Array.isArray(p.itens)&&p.itens.length>0&&p.itens.length<=4&&p.itens.every((x:any)=>num(x.id)&&x.id>=1&&x.id<=4&&num(x.q))&&new Set(p.itens.map((x:any)=>x.id)).size===p.itens.length)
+ if(p.acao==='venda')requireOk(num(p.total)&&Array.isArray(p.itens)&&p.itens.length>0&&p.itens.length<=4&&p.itens.every((x:any)=>num(x.id)&&x.id>=1&&num(x.q))&&new Set(p.itens.map((x:any)=>x.id)).size===p.itens.length)
 }
 let fechar:Promise<void>|undefined
 export function encerrar(){
@@ -66,26 +66,28 @@ const server=createServer(async(req,res)=>{
  if(path==='/inicio')return json({janelaPronta,nativa:process.env.KIKAS_JANELA==='1',instalado:process.env.KIKAS_INSTALADO==='1',novo:await setup(),nome:user&&user.exp>Date.now()?user.nome:null})
  if(path==='/configurar'){
  requireOk(await setup()&&[p.a,p.b].every(x=>typeof x==='string'&&x.length>=8&&x.length<=100)&&p.a!==p.b,'Use duas senhas diferentes de 8 a 100 caracteres.')
- await sql("INSERT INTO operador VALUES ('Matheus','"+hash(p.a)+"'),('Proprietária','"+hash(p.b)+"');")
+ await sql("INSERT INTO operador(nome,segredo,papel) VALUES ('Matheus','"+hash(p.a)+"','caixa'),('Proprietária','"+hash(p.b)+"','dono');")
  return json({ok:true})
  }
  if(path==='/entrar'){
  failures=failures.filter(n=>Date.now()-n<60000)
  requireOk(failures.length<8,'Aguarde um minuto antes de tentar novamente.')
- requireOk(who.includes(p.nome)&&typeof p.senha==='string'&&p.senha.length<=100)
+ requireOk(typeof p.nome==='string'&&p.nome.length>0&&p.nome.length<=40&&typeof p.senha==='string'&&p.senha.length<=100)
  failures.push(Date.now())
- const original=await sql("SELECT segredo FROM operador WHERE nome='"+p.nome+"';")
+ const linha=await sql(`SELECT segredo||'|'||papel FROM operador WHERE nome=${textLit(p.nome)} AND ativo;`)
+ requireOk(linha!=='','Perfil ou senha incorreta.')
+ const [original,papel]=linha.split('|')
  const check=hash(p.senha,original.split(':')[0])
  requireOk(original.length===check.length&&timingSafeEqual(Buffer.from(original),Buffer.from(check)),'Perfil ou senha incorreta.')
  failures=[];sessions.delete(sid)
  const token=randomBytes(32).toString('hex')
- sessions.set(token,{nome:p.nome,exp:Date.now()+1800000});res.setHeader('Set-Cookie','kikas='+token+'; HttpOnly; SameSite=Strict; Path=/')
+ sessions.set(token,{nome:p.nome,papel,exp:Date.now()+1800000});res.setHeader('Set-Cookie','kikas='+token+'; HttpOnly; SameSite=Strict; Path=/')
  return json({ok:true})
  }
  if(!user||user.exp<Date.now())return json({erro:'Entre novamente.'},401)
  user.exp=Date.now()+1800000
  if(canal&&['/versao','/consultar','/instalar'].includes(path)){
-  requireOk(user.nome==='Matheus')
+  requireOk(user.papel==='dono')
   if(path==='/versao')return json(canal.status())
   if(path==='/consultar'){void canal.consultar();return json(canal.status())}
   requireOk(canal.status().fase==='pronta'&&p.versao===canal.status().versao,'Consulte a atualização novamente.')
@@ -102,10 +104,9 @@ const server=createServer(async(req,res)=>{
   return
  }
  if(path==='/sair'){sessions.delete(sid);return json({ok:true})}
- if(path==='/estado')return json(JSON.parse(await sql(`SELECT json_build_object('nome','${user.nome}'::text,'catalogo',(SELECT json_agg(produto ORDER BY id) FROM produto),'turnos',(SELECT coalesce(json_agg(resumo ORDER BY id DESC),'[]') FROM resumo));`)))
+ if(path==='/estado')return json(JSON.parse(await sql(`SELECT json_build_object('nome',${textLit(user.nome)},'catalogo',(SELECT json_agg(p ORDER BY p.id) FROM produto p WHERE p.ativo),'turnos',(SELECT coalesce(json_agg(resumo ORDER BY id DESC),'[]') FROM resumo));`)))
  if(path==='/detalhe'){requireOk(Number.isSafeInteger(p.id));return json(JSON.parse(await sql(`SELECT coalesce(json_agg(movimento ORDER BY id DESC),'[]') FROM movimento WHERE turno=${p.id};`)))}
  if(path==='/fila'){
-  requireOk(user.nome==='Matheus')
   return json(JSON.parse(await sql(`SELECT json_build_object(
   'ras',coalesce((SELECT json_agg(r ORDER BY lugar) FROM rascunho r WHERE turno=t.id),'[]'),
   'ped',coalesce((SELECT json_agg(p ORDER BY id) FROM pedido p WHERE turno=t.id),'[]'),
@@ -113,7 +114,7 @@ const server=createServer(async(req,res)=>{
   'turno',t.id) FROM turno t WHERE fechado IS NULL;`)||'null'))
  }
  if(path==='/cliente'){
-  requireOk(user.nome==='Matheus'&&typeof p.telefone==='string'&&/^[0-9]{10,11}$/.test(p.telefone))
+  requireOk(typeof p.telefone==='string'&&/^[0-9]{10,11}$/.test(p.telefone))
   return json(JSON.parse(await sql("SELECT row_to_json(c) FROM cliente c WHERE telefone='"+p.telefone+"';")||'null'))
  }
  if(path==='/pedido'){
@@ -129,7 +130,7 @@ const server=createServer(async(req,res)=>{
     const d=p.dados
     requireOk(d&&['nome','telefone','endereco','mesa','nota','canal'].every(k=>typeof d[k]==='string'&&d[k].length<=160&&d[k]===d[k].trim()))
     requireOk(['Balcão','Salão','Retirada','Delivery'].includes(d.canal)&&(p.lugar!==3||d.canal==='Balcão'))
-    requireOk(Array.isArray(d.itens)&&d.itens.length<=7&&d.itens.every((x:any)=>num(x.id)&&x.id>=1&&x.id<=7&&num(x.q)&&x.q>=1&&x.q<=99)&&new Set(d.itens.map((x:any)=>x.id)).size===d.itens.length)
+    requireOk(Array.isArray(d.itens)&&d.itens.length<=7&&d.itens.every((x:any)=>num(x.id)&&x.id>=1&&num(x.q)&&x.q>=1&&x.q<=99)&&new Set(d.itens.map((x:any)=>x.id)).size===d.itens.length)
     if(p.acao==='confirmar'){
      requireOk(num(p.total)&&d.itens.length,'Adicione um produto.')
      requireOk(!d.telefone||(/^[0-9]{10,11}$/.test(d.telefone)&&d.nome),'Confira nome e telefone com DDD.')
@@ -139,9 +140,9 @@ const server=createServer(async(req,res)=>{
     }else requireOk([0,200,300,500].includes(d.taxa))
    }
   }
-  return json(JSON.parse(await sql(`SELECT atendimento('${user.nome}',${lit(p)});`)))
+  return json(JSON.parse(await sql(`SELECT atendimento(${textLit(user.nome)},${lit(p)});`)))
  }
- if(path==='/salvar'){validate(p);return json(JSON.parse(await sql(`SELECT aplicar('${user.nome}',${lit(p)});`)))}
+ if(path==='/salvar'){validate(p);return json(JSON.parse(await sql(`SELECT aplicar(${textLit(user.nome)},${lit(p)});`)))}
  return json({},404)
  }catch(e:any){
  const msg=e.message.match(/KIKAS ([^\n]+)/)?.[1]
