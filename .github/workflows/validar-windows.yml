@@ -1,6 +1,9 @@
 name: Kikas • Janela Windows
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [security/licenca-cng-hardening, fix/0.2.5-instancia-unica]
+    paths: ['.github/workflows/validar-windows.yml', 'licenca-windows/**']
   push:
     branches: [melhoria/canal-direto, fix/0.2.5-instancia-unica, security/licenca-cng-hardening, feature/windows-cng-device-key]
     paths: ['.github/workflows/validar-windows.yml', 'windows/validar.ps1', 'windows/launcher.nsi', 'janela/**', 'desktop.mjs', 'instancia.mjs', 'teste-instancia.mjs', 'package.json', 'licenca-windows/**']
