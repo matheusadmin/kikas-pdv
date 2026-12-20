@@ -19,7 +19,7 @@ function menuAtendimentos(){
   const salvo=fila?.turno===t.id?fila.ras.find(x=>x.lugar===i):null
   const d=ativo&&dirty?draft:salvo?.dados
   const resumo=d?resumoAtendimento(d):ativo?'Novo pedido':fila?.turno===t.id?'Livre':''
-  return '<button type="button" data-a="slot'+i+'" class="posto '+(ativo?'on':'')+'" '+(ativo?'aria-current="page"':'')+'>'+
+  return '<button type="button" data-a="'+esc('slot'+i)+'" class="posto '+esc(ativo?'on':'')+'" '+(ativo?'aria-current="page"':'')+'>'+
    '<span class="numero">'+(i===3?icon(5):'0'+i)+'</span><span>'+tituloAtendimento(i)+'<small>'+resumo+'</small></span></button>'
  }).join('')
 }
