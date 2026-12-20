@@ -2,8 +2,8 @@ name: Kikas • Janela Windows
 on:
   workflow_dispatch:
   push:
-    branches: [melhoria/canal-direto, fix/0.2.5-instancia-unica]
-    paths: ['.github/workflows/validar-windows.yml', 'windows/validar.ps1', 'windows/launcher.nsi', 'janela/**', 'desktop.mjs', 'instancia.mjs', 'teste-instancia.mjs', 'package.json']
+    branches: [melhoria/canal-direto, fix/0.2.5-instancia-unica, security/licenca-cng-hardening, feature/windows-cng-device-key]
+    paths: ['.github/workflows/validar-windows.yml', 'windows/validar.ps1', 'windows/launcher.nsi', 'janela/**', 'desktop.mjs', 'instancia.mjs', 'teste-instancia.mjs', 'package.json', 'licenca-windows/**']
 permissions:
   contents: read
 jobs:
@@ -27,8 +27,14 @@ jobs:
           restore-keys: kikas-rust-v1-
       - name: Compilar janela Tauri com WebView2
         run: cargo build --manifest-path janela/Cargo.toml
-      - name: Conferir binário
-        run: Get-FileHash janela/target/debug/kikas-janela.exe
+      - name: Compilar utilitário TPM/CNG
+        run: cargo build --manifest-path licenca-windows/Cargo.toml --release
+      - name: Testar codificação do utilitário TPM/CNG
+        run: cargo test --manifest-path licenca-windows/Cargo.toml
+      - name: Conferir binários
+        run: |
+          Get-FileHash janela/target/debug/kikas-janela.exe
+          Get-FileHash licenca-windows/target/release/kikas-dispositivo.exe
       - name: Instalar e testar o piloto em máquina limpa
         shell: pwsh
         run: ./windows/validar.ps1
