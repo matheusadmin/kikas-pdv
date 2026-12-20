@@ -187,7 +187,118 @@ async function activate(request, env) {
   return json({ license: signedLicense, payload: licensePayload });
 }
 
-${renewal}
+async function renew(request, env) {
+  if (!env.DB) return json({ error: "SERVICE_NOT_CONFIGURED" }, 503);
+  let rawBody;
+  try {
+    rawBody = await request.text();
+    if (encoder.encode(rawBody).byteLength > 8192) return json({ error: "REQUEST_TOO_LARGE" }, 413);
+  } catch {
+    return json({ error: "INVALID_JSON" }, 400);
+  }
+
+  let body;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    return json({ error: "INVALID_JSON" }, 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return json({ error: "INVALID_RENEWAL_REQUEST" }, 400);
+  }
+
+  const installationId = typeof body.installationId === "string" ? body.installationId : "";
+  const publicKey = body.publicKey;
+  const nonce = typeof body.nonce === "string" ? body.nonce : "";
+  const proof = typeof body.proof === "string" ? body.proof : "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(installationId)
+      || !validJwk(publicKey)
+      || !/^[A-Za-z0-9_-]{32,80}$/.test(nonce)
+      || !/^[A-Za-z0-9_-]{80,100}$/.test(proof)) {
+    return json({ error: "INVALID_RENEWAL_REQUEST" }, 400);
+  }
+
+  const canonicalJwk = JSON.stringify({ kty: "OKP", crv: "Ed25519", x: publicKey.x });
+  const fingerprint = await sha256(canonicalJwk);
+  const proofMessage = [installationId, fingerprint, nonce, "KIKAS-RENEW-V1"].join("\n");
+  try {
+    if (!(await verifyDeviceProof(publicKey, proofMessage, proof))) {
+      return json({ error: "DEVICE_PROOF_INVALID" }, 401);
+    }
+  } catch {
+    return json({ error: "DEVICE_PROOF_INVALID" }, 401);
+  }
+
+  let issuerKey;
+  try {
+    issuerKey = await importIssuerKey(env.LICENSE_SIGNING_PRIVATE_KEY_PKCS8_B64);
+  } catch {
+    return json({ error: "LICENSE_ISSUER_NOT_CONFIGURED" }, 503);
+  }
+
+  const installation = await env.DB.prepare(
+    `SELECT i.license_id, i.public_key_fingerprint, i.status AS installation_status,
+            l.status AS license_status, l.expires_at, l.active_installation_id
+     FROM installations i
+     JOIN licenses l ON l.id = i.license_id
+     WHERE i.id = ? LIMIT 1`,
+  ).bind(installationId).first();
+
+  if (!installation
+      || installation.installation_status !== "active"
+      || installation.license_status !== "active"
+      || installation.active_installation_id !== installationId
+      || installation.public_key_fingerprint !== fingerprint) {
+    return json({ error: "INSTALLATION_NOT_AUTHORIZED" }, 403);
+  }
+  if (installation.expires_at && Date.parse(installation.expires_at) <= Date.now()) {
+    return json({ error: "LICENSE_EXPIRED" }, 403);
+  }
+
+  const now = new Date().toISOString();
+  const offlineExpiresAt = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString();
+  const renewalEventId = crypto.randomUUID();
+  let renewalBatch;
+  try {
+    renewalBatch = await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE installations SET last_seen_at = ?
+         WHERE id = ? AND license_id = ? AND status = 'active'
+           AND public_key_fingerprint = ?`,
+      ).bind(now, installationId, installation.license_id, fingerprint),
+      env.DB.prepare(
+        `INSERT INTO license_events
+           (id, license_id, installation_id, event_type, actor_type, reason_code)
+         SELECT ?, ?, ?, 'renewed', 'system', 'offline_window_180_days'
+         WHERE EXISTS (
+           SELECT 1 FROM installations
+           WHERE id = ? AND license_id = ? AND status = 'active'
+             AND public_key_fingerprint = ? AND last_seen_at = ?
+         )`,
+      ).bind(renewalEventId, installation.license_id, installationId,
+        installationId, installation.license_id, fingerprint, now),
+    ]);
+  } catch {
+    return json({ error: "RENEWAL_CONFLICT" }, 409);
+  }
+
+  if (!renewalBatch[0]?.meta?.changes || !renewalBatch[1]?.meta?.changes) {
+    return json({ error: "RENEWAL_CONFLICT" }, 409);
+  }
+
+  const licensePayload = {
+    format: 1,
+    issuer: "kikas-pdv",
+    licenseId: installation.license_id,
+    installationId,
+    deviceKeyFingerprint: fingerprint,
+    issuedAt: now,
+    offlineExpiresAt,
+    licenseExpiresAt: installation.expires_at || null,
+  };
+  const signedLicense = await signLicense(licensePayload, issuerKey);
+  return json({ license: signedLicense, payload: licensePayload });
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
