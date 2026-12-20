@@ -33,15 +33,25 @@ Uma licença offline sem expiração, sem reconexão e sem hardware seguro não 
 
 Também não existe revogação instantânea enquanto o computador estiver desconectado. A revogação/transferência passa a valer no próximo contato com o serviço. Se for exigida detecção periódica de clonagem, será necessário definir um prazo de renovação e uma janela de tolerância offline; isso reduz a liberdade de operar indefinidamente sem internet.
 
-## 4. Política que não será presumida
+## 4. Política offline aprovada pelo proprietário
 
-Antes de implementar a emissão definitiva, confirmar:
-- validade da autorização local (por exemplo, 90 ou 180 dias) ou licença sem expiração;
-- se a renovação periódica será obrigatória;
-- como o proprietário autoriza uma transferência quando o PC antigo quebrou;
-- se o equipamento Windows possui TPM 2.0 disponível e habilitado.
+**Decisão confirmada em 20/12/2026: autorização local válida por 180 dias, com renovação pela internet.**
 
-Não criar uma política de bloqueio inesperado durante um turno. Uma licença expirada deve impedir novo início de turno/PDV conforme regra aprovada, sem interromper nem corromper uma sessão já aberta; o comportamento exato depende da política escolhida.
+Regras:
+- Cada ativação ou renovação emite uma autorização assinada com `offlineExpiresAt` igual ao instante de emissão mais 180 dias.
+- O cliente pode operar offline enquanto a autorização local estiver dentro da validade.
+- Quando houver internet, o Kikas deve tentar renovar de forma silenciosa, preferencialmente ao iniciar e quando faltarem 30 dias ou menos para expirar. A renovação deve exigir prova criptográfica da chave privada do computador autorizado.
+- Falta de internet não bloqueia o Kikas antes do vencimento da autorização.
+- Se a autorização vencer sem renovação, o Kikas não inicia uma nova sessão operacional; deve apresentar uma tela de renovação/conexão. A política de UX deve preservar dados locais e nunca apagar ou recriar o banco.
+- Uma sessão/turno já iniciado não pode ser interrompido no meio por expiração. O launcher deve concluir a sessão com segurança e exigir renovação antes do próximo início.
+- A renovação não muda a licença comercial nem permite ativar outro computador; apenas estende a janela offline do mesmo vínculo.
+- Revogação e transferência feitas na nuvem só são percebidas pelo computador quando ele voltar a se conectar.
+
+A validade comercial da licença (`licenses.expires_at`) continua separada da janela offline (`offlineExpiresAt`). Uma licença comercial expirada ou suspensa não pode ser renovada.
+
+Ainda falta validar se o equipamento Windows possui TPM 2.0 disponível e habilitado, para decidir entre CNG/TPM e DPAPI como proteção da chave local.
+
+Não criar uma política de bloqueio inesperado durante um turno. A expiração é verificada antes de iniciar uma nova sessão operacional, nunca para interromper uma sessão já aberta.
 
 ## 5. Transferência e administração
 
@@ -66,7 +76,10 @@ A conta Cloudflare ainda precisa ser conectada e o ambiente criado pelo titular.
 - Repetição no mesmo dispositivo é idempotente.
 - Código inválido, licença suspensa/revogada e assinatura inválida são recusados.
 - Licença adulterada ou vinculada a outra chave pública não abre o PDV.
-- Operação local validada sem internet após ativação.
+- Operação local validada sem internet durante os 180 dias de autorização.
+- Renovação online autenticada gera nova licença assinada por mais 180 dias para o mesmo computador.
+- Computador sem internet continua operando até o vencimento; vencido, não inicia novo turno e preserva todos os dados locais.
+- Expiração durante turno não interrompe a sessão em andamento.
 - Reinstalação/atualização no mesmo PC preserva identidade, banco, dados e licença.
 - Transferência autenticada revoga a instalação anterior e registra auditoria.
 - Teste de clonagem documenta o que TPM/DPAPI realmente impede e o que não impede.
@@ -74,7 +87,7 @@ A conta Cloudflare ainda precisa ser conectada e o ambiente criado pelo titular.
 
 ## 9. Sequência
 
-1. Aprovar política de validade/renovação e estratégia TPM/DPAPI.
+1. Política offline de 180 dias aprovada; decidir e validar estratégia TPM/DPAPI.
 2. Criar Worker e D1 em ambiente de teste.
 3. Implementar emissão Ed25519 e reserva atômica.
 4. Implementar identidade protegida e verificação offline no Windows.
@@ -84,4 +97,4 @@ A conta Cloudflare ainda precisa ser conectada e o ambiente criado pelo titular.
 
 ## 10. Estado
 
-Este documento é uma proposta técnica inicial. Nenhum Worker foi publicado, nenhuma base D1 foi criada e nenhuma chave de assinatura foi gerada. A branch principal e o instalador distribuído permanecem intocados.
+A política de 180 dias foi aprovada e registrada. O protótipo Worker agora inclui a emissão inicial e a rota `POST /v1/renew`, que exige prova da chave do dispositivo e verifica o vínculo ativo antes de renovar. A integração do cliente Windows, os testes de ponta a ponta, a emissão/administração de licenças, a transferência autenticada, o rate limiting e a revisão de segurança ainda não foram implementados. Nenhum Worker foi publicado, nenhuma base D1 remota foi criada e nenhuma chave de assinatura foi gerada. A branch principal e o instalador distribuído permanecem intocados.
