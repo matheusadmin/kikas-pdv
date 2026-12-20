@@ -13,7 +13,18 @@ Este diretório contém o protótipo inicial de Worker + D1. Não implantar ante
 ## Endpoint inicial
 
 - `GET /health`: verificação simples de disponibilidade.
-- `POST /v1/activate`: reserva uma licença para uma identidade pública de dispositivo e devolve uma licença Ed25519 assinada.
+- `POST /v1/activate`: reserva uma licença para uma identidade pública de dispositivo e devolve uma licença Ed25519 assinada com validade offline de 180 dias.
+- `POST /v1/renew`: renova a janela offline por mais 180 dias para a mesma instalação ativa, exigindo prova Ed25519 da chave privada vinculada ao computador.
+
+## Política offline aprovada
+
+- Validade offline: **180 dias** contados da emissão/renovação.
+- Renovação pela internet: silenciosa, preferencialmente ao iniciar e quando restarem 30 dias ou menos.
+- Sem internet: continua operando até o vencimento da licença local.
+- Após vencimento: não inicia novo turno; oferece renovação e preserva integralmente os dados. Um turno em andamento não pode ser interrompido pela expiração.
+- A validade comercial da licença é independente da janela offline.
+
+O endpoint `/v1/renew` foi prototipado no Worker, mas o cliente Windows ainda não está integrado.
 
 O cliente deve enviar `code`, `installationId` (UUID v4), `publicKey` (JWK Ed25519 pública), `nonce` aleatório e `proof` (assinatura Ed25519 de `SHA256(code)\ninstallationId\nSHA256(JWK canônica)\nnonce\nKIKAS-ACTIVATE-V1`). O cliente não deve enviar a chave privada.
 
@@ -22,7 +33,7 @@ O cliente deve enviar `code`, `installationId` (UUID v4), `publicKey` (JWK Ed255
 - Emissão/administração segura de códigos de licença.
 - Transferência/revogação administrativa autenticada.
 - Rate limiting e proteção anti-abuso no edge.
-- Renovação/heartbeat e política de tolerância offline.
+- Integração do cliente Windows com renovação e verificação da janela offline.
 - Integração Windows CNG/TPM ou DPAPI.
 - Verificação da licença no launcher antes do banco e da janela.
 - Testes automatizados locais/Workers e validação de concorrência no D1 remoto.
