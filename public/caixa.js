@@ -15,7 +15,7 @@ const paths=[
 'M4 6h16v10H4z M7 16l-2 6 M17 16l2 6 M8 10h8']
 function icon(i){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[i]+'"/></svg>'}
 const brand='<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 3h9v34H2z" fill="#408aff"/><path d="M13 20L27 3h11L24 20l14 17H27z" fill="#5cbfff"/><path d="M13 20h11l14 17H27z" fill="#296af3"/></svg>Kikas</div>'
-const $=s=>document.querySelector(s), br=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}), data=t=>new Date(t).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}), esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const $=s=>document.querySelector(s), br=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}), data=t=>new Date(t).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const row=(a,b)=>'<div class="split line"><span>'+a+'</span><b>'+b+'</b></div>'
 const btn=(a,s,cls='')=>'<button type="button" data-a="'+a+'" class="'+cls+'">'+s+'</button>'
 const fld=(n,label,type='text',required=true)=>'<label>'+label+'<input name="'+n+'" type="'+type+'" '+(type==='password'?'minlength="8" maxlength="100"':n==='motivo'?'maxlength="160"':'inputmode="decimal" placeholder="0,00"')+(required?' required':'')+'></label>'
