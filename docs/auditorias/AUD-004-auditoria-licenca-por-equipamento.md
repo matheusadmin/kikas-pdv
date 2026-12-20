@@ -89,6 +89,6 @@ A primeira rodada de endurecimento foi iniciada nesta branch:
 - Ativação e renovação agora preparam/assinam a licença antes das mutações D1 e tentam consumir o nonce na mesma operação em lote.
 - Validade comercial é revalidada nas instruções de atualização D1, além da leitura inicial.
 - Testes SQLite cobrem unicidade/restrição do nonce, instalação única e integridade referencial.
-- O primeiro CI confirmou a sintaxe JavaScript do Worker, mas encontrou um erro no próprio teste de fixture do nonce (parâmetro SQL não fornecido). O teste foi corrigido e uma nova execução está em andamento.
+- O primeiro CI confirmou a sintaxe JavaScript do Worker, mas encontrou um erro no próprio teste de fixture do nonce (parâmetro SQL não fornecido). O teste foi corrigido e a segunda execução concluiu com sucesso: [GitHub Actions #50619841958](https://github.com/matheusadmin/kikas-pdv/actions/runs/50619841958).
 
-**Ainda não aprovado:** o CI após a correção precisa concluir; não há teste do Worker no runtime real do Cloudflare/D1, nem prova de concorrência remota. A integração CNG/TPM, a verificação local da licença e o gate no launcher ainda não foram implementados. Nenhuma licença real foi emitida.
+**Ainda não aprovado:** a sintaxe do Worker e as migrações/restrições SQLite passaram no CI, mas ainda não há teste do Worker no runtime real do Cloudflare/D1, nem prova de concorrência remota. A integração CNG/TPM, a verificação local da licença e o gate no launcher ainda não foram implementados. Nenhuma licença real foi emitida.
