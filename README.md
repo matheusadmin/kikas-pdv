@@ -43,3 +43,8 @@ Se estiver na versão 0.1.0, faça uma cópia, encerre o aplicativo e pare a bas
 - A tela Caixa mantém a venda direta de bebidas do piloto anterior, sem envio à produção. Use Atendimento 1 ou Atendimento 2 para pedidos com preparo. Os dois atendimentos gerais e o balcão rápido são espaços de rascunho. A fila de pedidos confirmados é independente.
 
 Esta versão registra pedidos individuais. O número da mesa identifica o destino. Ainda não há conta acumulada por mesa, cancelamento após confirmação, pizza fracionada, impressão por setor, integração com WhatsApp ou painel remoto de cozinha. Os sete produtos são exemplos. Use apenas dados fictícios.
+
+
+## Instância única e limite de licença
+
+O launcher do Kikas 0.2.5 reserva uma porta exclusiva em `127.0.0.1:47102` antes de iniciar servidor, PostgreSQL ou janela. Uma segunda abertura pelo atalho oficial apenas solicita foco à janela existente; se não conseguir confirmar o protocolo, falha sem iniciar outra cópia. Isso impede duas instâncias simultâneas pelo launcher no mesmo Windows. **Não equivale à licença vinculada a um único computador**: o canal de atualização usa um segredo local que pode ser copiado, e a ativação por equipamento com licença offline de 180 dias ainda não está integrada nesta versão. Não considerar o bloqueio de hardware concluído.
