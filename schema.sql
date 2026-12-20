@@ -1,7 +1,28 @@
 BEGIN;
-CREATE TABLE IF NOT EXISTS operador(
- nome text PRIMARY KEY CHECK(nome IN ('Matheus','Proprietária')), segredo text NOT NULL
+CREATE TABLE IF NOT EXISTS loja(
+ id int PRIMARY KEY CHECK(id=1),
+ nome text NOT NULL DEFAULT 'Kikas',
+ cnpj text NOT NULL DEFAULT '',
+ endereco text NOT NULL DEFAULT '',
+ telefone text NOT NULL DEFAULT ''
 );
+INSERT INTO loja(id) VALUES(1) ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS operador(
+ nome text PRIMARY KEY CHECK(nome<>'' AND length(nome)<=40),
+ segredo text NOT NULL,
+ papel text NOT NULL DEFAULT 'caixa' CHECK(papel IN ('caixa','dono')),
+ ativo boolean NOT NULL DEFAULT true
+);
+ALTER TABLE operador DROP CONSTRAINT IF EXISTS operador_nome_check;
+ALTER TABLE operador ADD COLUMN IF NOT EXISTS papel text NOT NULL DEFAULT 'caixa';
+ALTER TABLE operador ADD COLUMN IF NOT EXISTS ativo boolean NOT NULL DEFAULT true;
+UPDATE operador SET papel='dono' WHERE nome='Proprietária';
+ALTER TABLE operador DROP CONSTRAINT IF EXISTS operador_nome_check;
+ALTER TABLE operador ADD CONSTRAINT operador_nome_check CHECK(nome<>'' AND length(nome)<=40);
+ALTER TABLE operador DROP CONSTRAINT IF EXISTS operador_papel_check;
+ALTER TABLE operador ADD CONSTRAINT operador_papel_check CHECK(papel IN ('caixa','dono'));
+
 CREATE TABLE IF NOT EXISTS turno(
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  aberto timestamptz NOT NULL DEFAULT clock_timestamp(), fundo bigint NOT NULL CHECK(fundo>=0),
@@ -10,10 +31,26 @@ CREATE TABLE IF NOT EXISTS turno(
  CHECK (fechado IS NULL OR (contado>=0 AND remanescente BETWEEN 0 AND contado))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS apenas_um ON turno ((true)) WHERE fechado IS NULL;
+
+CREATE SEQUENCE IF NOT EXISTS produto_id_seq;
 CREATE TABLE IF NOT EXISTS produto(
- id int PRIMARY KEY, nome text NOT NULL, preco bigint NOT NULL CHECK(preco>0)
+ id int PRIMARY KEY DEFAULT nextval('produto_id_seq'),
+ nome text NOT NULL CHECK(nome<>'' AND length(nome)<=80),
+ preco bigint NOT NULL CHECK(preco>0),
+ setor text NOT NULL DEFAULT 'Bar',
+ ativo boolean NOT NULL DEFAULT true
 );
-INSERT INTO produto VALUES(1,'Água mineral',300),(2,'Refrigerante lata',600),(3,'Suco de uva',800),(4,'Refrigerante 2 L',1400) ON CONFLICT DO NOTHING;
+ALTER TABLE produto ALTER COLUMN id SET DEFAULT nextval('produto_id_seq');
+ALTER SEQUENCE produto_id_seq OWNED BY produto.id;
+ALTER TABLE produto ADD COLUMN IF NOT EXISTS setor text NOT NULL DEFAULT 'Bar';
+ALTER TABLE produto ADD COLUMN IF NOT EXISTS ativo boolean NOT NULL DEFAULT true;
+INSERT INTO produto(id,nome,preco,setor) VALUES
+ (1,'Água mineral',300,'Bar'),(2,'Refrigerante lata',600,'Bar'),(3,'Suco de uva',800,'Bar'),
+ (4,'Refrigerante 2 L',1400,'Bar'),(5,'Batata frita',1800,'Fritadeira'),
+ (6,'X-salada',2000,'Chapa'),(7,'Pizza de queijo M',5000,'Pizzaria')
+ON CONFLICT DO NOTHING;
+SELECT setval('produto_id_seq',GREATEST(7,(SELECT coalesce(max(id),1) FROM produto)));
+
 CREATE TABLE IF NOT EXISTS movimento(
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, turno bigint NOT NULL REFERENCES turno,
  hora timestamptz NOT NULL DEFAULT clock_timestamp(), autor text NOT NULL REFERENCES operador,
@@ -22,6 +59,7 @@ CREATE TABLE IF NOT EXISTS movimento(
  CHECK(tipo<>'venda' OR (recebido IS NOT NULL AND recebido>=valor AND itens IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS por_turno ON movimento(turno,id);
+
 CREATE TABLE IF NOT EXISTS recibo(
  chave uuid PRIMARY KEY, autor text NOT NULL, pedido jsonb NOT NULL, resposta jsonb NOT NULL
 );
@@ -33,8 +71,7 @@ FROM turno t LEFT JOIN LATERAL (
  SELECT sum(valor) FILTER(WHERE tipo='venda') vendas,sum(valor) FILTER(WHERE tipo='sangria') saidas,
  sum(valor) FILTER(WHERE tipo='reforço') entradas,count(*) n FROM movimento WHERE turno=t.id
 ) m ON true;
-ALTER TABLE produto ADD COLUMN IF NOT EXISTS setor text NOT NULL DEFAULT 'Bar';
-INSERT INTO produto VALUES (5,'Batata frita',1800,'Fritadeira'),(6,'X-salada',2000,'Chapa'),(7,'Pizza de queijo M',5000,'Pizzaria') ON CONFLICT DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS cliente(
  telefone text PRIMARY KEY, nome text NOT NULL, enderecos text[] NOT NULL DEFAULT '{}'
 );
@@ -51,6 +88,7 @@ CREATE TABLE IF NOT EXISTS preparo(
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, pedido bigint NOT NULL REFERENCES pedido,
  setor text NOT NULL, produto text NOT NULL, quantidade int NOT NULL, pronto timestamptz
 );
+
 CREATE OR REPLACE FUNCTION atendimento(u text,p jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE
  k uuid:=(p->>'chave')::uuid; op text:=p->>'acao'; r recibo; t resumo;
@@ -58,7 +96,7 @@ DECLARE
  soma bigint; lista jsonb; taxa int; tel text:=d->>'telefone'; ender text:=d->>'endereco';
 BEGIN
  PERFORM pg_advisory_xact_lock(47103);
- IF u<>'Matheus' THEN RAISE EXCEPTION 'KIKAS Perfil sem autorização.'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM operador WHERE nome=u AND papel='caixa' AND ativo) THEN RAISE EXCEPTION 'KIKAS Perfil sem autorização.'; END IF;
  SELECT * INTO r FROM recibo WHERE chave=k;
  IF FOUND THEN
   IF r.autor<>u OR r.pedido<>p THEN RAISE EXCEPTION 'KIKAS Chave reutilizada.'; END IF;
@@ -93,7 +131,7 @@ BEGIN
   ELSIF op='confirmar' THEN
    IF ras.dados IS DISTINCT FROM d THEN RAISE EXCEPTION 'KIKAS Salve antes de confirmar.'; END IF;
    SELECT sum(c.preco*x.q),jsonb_agg(jsonb_build_object('nome',c.nome,'preco',c.preco,'q',x.q,'setor',c.setor) ORDER BY c.id)
-    INTO soma,lista FROM jsonb_to_recordset(d->'itens') x(id int,q int) JOIN produto c USING(id);
+    INTO soma,lista FROM jsonb_to_recordset(d->'itens') x(id int,q int) JOIN produto c USING(id) WHERE c.ativo;
    IF soma IS NULL OR jsonb_array_length(lista)<>jsonb_array_length(d->'itens') OR soma+(d->>'taxa')::int IS DISTINCT FROM (p->>'total')::bigint THEN
     RAISE EXCEPTION 'KIKAS Revise os itens e o total.';
    END IF;
@@ -112,20 +150,21 @@ BEGIN
  INSERT INTO recibo VALUES(k,u,p,r.resposta);
  RETURN r.resposta;
 END $$;
+
 CREATE OR REPLACE FUNCTION aplicar(u text, p jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE
  k uuid := (p->>'chave')::uuid; op text:=p->>'acao'; r recibo; t resumo; ultimo turno;
  v bigint:=(p->>'valor')::bigint; rem bigint:=(p->>'manter')::bigint; soma bigint; lista jsonb;
  nota text:=trim(coalesce(p->>'motivo','')); ref bigint; mov bigint;
 BEGIN
- -- Serializar as alterações da única gaveta. Cada chamada é uma transação.
  PERFORM pg_advisory_xact_lock(47103);
  SELECT * INTO r FROM recibo WHERE chave=k;
  IF FOUND THEN
   IF r.autor<>u OR r.pedido<>p THEN RAISE EXCEPTION 'KIKAS Chave já usada com outros dados.'; END IF;
   RETURN r.resposta;
  END IF;
- IF (op='conferir' AND u<>'Proprietária') OR (op<>'conferir' AND u<>'Matheus') THEN
+ IF (op='conferir' AND NOT EXISTS(SELECT 1 FROM operador WHERE nome=u AND papel='dono' AND ativo))
+  OR (op<>'conferir' AND NOT EXISTS(SELECT 1 FROM operador WHERE nome=u AND papel='caixa' AND ativo)) THEN
   RAISE EXCEPTION 'KIKAS Operação sem permissão para este perfil.';
  END IF;
  SELECT * INTO t FROM resumo WHERE fechado IS NULL;
@@ -146,7 +185,7 @@ BEGIN
   ref:=t.id;
   IF op='venda' THEN
    SELECT sum(c.preco*x.q),jsonb_agg(jsonb_build_object('nome',c.nome,'q',x.q,'preco',c.preco) ORDER BY c.id)
-    INTO soma,lista FROM jsonb_to_recordset(p->'itens') AS x(id int,q int) JOIN produto c USING(id) WHERE x.q BETWEEN 1 AND 99;
+    INTO soma,lista FROM jsonb_to_recordset(p->'itens') AS x(id int,q int) JOIN produto c USING(id) WHERE x.q BETWEEN 1 AND 99 AND c.ativo;
    IF soma IS NULL OR jsonb_array_length(lista)<>jsonb_array_length(p->'itens') OR soma IS DISTINCT FROM (p->>'total')::bigint OR v<soma OR v-soma>t.saldo THEN
     RAISE EXCEPTION 'KIKAS Confira itens, preço, pagamento e troco disponível.';
    END IF;
