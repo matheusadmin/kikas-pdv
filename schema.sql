@@ -23,6 +23,29 @@ ALTER TABLE operador ADD CONSTRAINT operador_nome_check CHECK(nome<>'' AND lengt
 ALTER TABLE operador DROP CONSTRAINT IF EXISTS operador_papel_check;
 ALTER TABLE operador ADD CONSTRAINT operador_papel_check CHECK(papel IN ('caixa','dono'));
 
+-- A aplicação não consulta operador.segredo. A verificação do hash ocorre
+-- dentro de funções com privilégios do proprietário e retorno mínimo.
+CREATE OR REPLACE FUNCTION kikas_salt(p_nome text) RETURNS text
+LANGUAGE sql SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+ SELECT substring(segredo FROM '^([^:]+):')
+ FROM public.operador
+ WHERE nome=p_nome AND ativo
+$;
+CREATE OR REPLACE FUNCTION kikas_validar(p_nome text,p_hash text) RETURNS text
+LANGUAGE sql SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+ SELECT papel
+ FROM public.operador
+ WHERE nome=p_nome AND ativo AND segredo=p_hash
+$;
+REVOKE ALL ON FUNCTION kikas_salt(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION kikas_validar(text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION kikas_salt(text) TO kikas_local;
+GRANT EXECUTE ON FUNCTION kikas_validar(text,text) TO kikas_local;
+
 CREATE TABLE IF NOT EXISTS turno(
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  aberto timestamptz NOT NULL DEFAULT clock_timestamp(), fundo bigint NOT NULL CHECK(fundo>=0),
