@@ -17,6 +17,7 @@ on:
       - 'manutencao.mjs'
       - 'atualizar.mjs'
       - 'schema.sql'
+      - 'teste.mjs'
       - 'package.json'
       - 'public/**'
       - 'evals/**'
