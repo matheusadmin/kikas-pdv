@@ -27,9 +27,13 @@ export async function sql(s:string):Promise<string>{
  try{
   await client.connect()
   const result=await client.query({text:s,rowMode:'array'})
-  const row=(Array.isArray(result)?result.at(-1):result).rows[0]
-  if(!row||row[0]==null)return ''
-  return typeof row[0]==='object'?JSON.stringify(row[0]):String(row[0])
+  const last: {rows:unknown[][]}|undefined=Array.isArray(result)
+   ? result.at(-1) as {rows:unknown[][]}|undefined
+   : result as {rows:unknown[][]}
+  const firstRow:unknown[]|undefined=last?.rows[0]
+  const firstValue:unknown=firstRow?.[0]
+  if(firstValue==null)return ''
+  return typeof firstValue==='object'?JSON.stringify(firstValue):String(firstValue)
  }finally{await client.end()}
 }
 export const lit=(x:unknown)=>"convert_from(decode('"+Buffer.from(JSON.stringify(x)).toString('base64')+"','base64'),'UTF8')::jsonb"
