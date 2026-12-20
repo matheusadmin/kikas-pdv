@@ -98,7 +98,7 @@ const server=createServer(async(req,res)=>{
   return
  }
  if(path==='/encerrar'&&process.env.KIKAS_INSTALADO==='1'){
-  requireOk(user.nome==='Matheus')
+  requireOk(user.papel==='dono')
   json({ok:true})
   void encerrar().catch(()=>{process.exitCode=1}).finally(()=>process.emit('kikas-fechar' as any))
   return
