@@ -40,15 +40,18 @@ async function verifyDeviceProof(jwk, message, signature) {
   return crypto.subtle.verify({ name: "Ed25519" }, key, fromB64url(signature), encoder.encode(message));
 }
 
-async function signLicense(payload, privateKeyB64) {
+async function importIssuerKey(privateKeyB64) {
   if (!privateKeyB64) throw new Error("SIGNING_KEY_NOT_CONFIGURED");
-  const privateKey = await crypto.subtle.importKey(
+  return crypto.subtle.importKey(
     "pkcs8",
     fromB64url(privateKeyB64),
     { name: "Ed25519" },
     false,
     ["sign"],
   );
+}
+
+async function signLicense(payload, privateKey) {
   const encodedPayload = b64url(encoder.encode(JSON.stringify(payload)));
   const signature = await crypto.subtle.sign({ name: "Ed25519" }, privateKey, encoder.encode(encodedPayload));
   return `${encodedPayload}.${b64url(new Uint8Array(signature))}`;
@@ -56,14 +59,22 @@ async function signLicense(payload, privateKeyB64) {
 
 async function activate(request, env) {
   if (!env.DB) return json({ error: "SERVICE_NOT_CONFIGURED" }, 503);
-  const length = Number(request.headers.get("content-length") || 0);
-  if (length > 8192) return json({ error: "REQUEST_TOO_LARGE" }, 413);
+  let rawBody;
+  try {
+    rawBody = await request.text();
+    if (encoder.encode(rawBody).byteLength > 8192) return json({ error: "REQUEST_TOO_LARGE" }, 413);
+  } catch {
+    return json({ error: "INVALID_JSON" }, 400);
+  }
 
   let body;
   try {
-    body = await request.json();
+    body = JSON.parse(rawBody);
   } catch {
     return json({ error: "INVALID_JSON" }, 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return json({ error: "INVALID_ACTIVATION_REQUEST" }, 400);
   }
 
   const code = typeof body.code === "string" ? body.code.trim() : "";
@@ -82,6 +93,13 @@ async function activate(request, env) {
   const codeHash = await sha256(code.toUpperCase());
   const nonce = typeof body.nonce === "string" ? body.nonce : "";
   if (!/^[A-Za-z0-9_-]{32,80}$/.test(nonce)) return json({ error: "INVALID_ACTIVATION_REQUEST" }, 400);
+
+  let issuerKey;
+  try {
+    issuerKey = await importIssuerKey(env.LICENSE_SIGNING_PRIVATE_KEY_PKCS8_B64);
+  } catch {
+    return json({ error: "LICENSE_ISSUER_NOT_CONFIGURED" }, 503);
+  }
 
   const proofMessage = [codeHash, installationId, fingerprint, nonce, "KIKAS-ACTIVATE-V1"].join("\n");
   try {
@@ -162,12 +180,7 @@ async function activate(request, env) {
     expiresAt: license.expires_at || null,
   };
 
-  let signedLicense;
-  try {
-    signedLicense = await signLicense(licensePayload, env.LICENSE_SIGNING_PRIVATE_KEY_PKCS8_B64);
-  } catch {
-    return json({ error: "LICENSE_ISSUER_NOT_CONFIGURED" }, 503);
-  }
+  const signedLicense = await signLicense(licensePayload, issuerKey);
 
   return json({ license: signedLicense, payload: licensePayload });
 }
