@@ -142,6 +142,54 @@ const server=createServer(async(req,res)=>{
   }
   return json(JSON.parse(await sql(`SELECT atendimento(${textLit(user.nome)},${lit(p)});`)))
  }
+ if(path==='/produto'){
+  requireOk(user.papel==='dono')
+  const texto=(v:unknown,max:number):v is string=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=max
+  requireOk(['criar','editar','ativar','desativar'].includes(p.acao))
+  requireOk(Number.isSafeInteger(p.id)||p.acao==='criar')
+  if(p.acao==='criar'){
+   requireOk(texto(p.nome,80)&&Number.isSafeInteger(p.preco)&&p.preco>0&&texto(p.setor,40))
+   return json(JSON.parse(await sql(`WITH novo AS (INSERT INTO produto(nome,preco,setor) VALUES(${textLit(p.nome.trim())},${p.preco},${textLit(p.setor.trim())}) RETURNING *) SELECT row_to_json(novo) FROM novo;`)))
+  }
+  if(p.acao==='editar'){
+   requireOk(texto(p.nome,80)&&Number.isSafeInteger(p.preco)&&p.preco>0&&texto(p.setor,40))
+   const r=await sql(`WITH up AS (UPDATE produto SET nome=${textLit(p.nome.trim())},preco=${p.preco},setor=${textLit(p.setor.trim())} WHERE id=${p.id} RETURNING *) SELECT row_to_json(up) FROM up;`)
+   requireOk(r!=='','Produto inexistente.')
+   return json(JSON.parse(r))
+  }
+  const r=await sql(`WITH up AS (UPDATE produto SET ativo=${p.acao==='ativar'} WHERE id=${p.id} RETURNING *) SELECT row_to_json(up) FROM up;`)
+  requireOk(r!=='','Produto inexistente.')
+  return json(JSON.parse(r))
+ }
+ if(path==='/operador'){
+  requireOk(user.papel==='dono')
+  requireOk(['listar','criar','senha','ativar','desativar'].includes(p.acao))
+  if(p.acao==='listar')return json(JSON.parse(await sql("SELECT coalesce(json_agg(json_build_object('nome',nome,'papel',papel,'ativo',ativo) ORDER BY nome),'[]') FROM operador;")))
+  requireOk(typeof p.nome==='string'&&p.nome.trim().length>0&&p.nome.trim().length<=40)
+  const alvo=p.nome.trim()
+  if(p.acao==='criar'){
+   requireOk(typeof p.senha==='string'&&p.senha.length>=8&&p.senha.length<=100)
+   requireOk(p.papel==='caixa'||p.papel==='dono')
+   const r=await sql(`INSERT INTO operador(nome,segredo,papel) VALUES(${textLit(alvo)},${textLit(hash(p.senha))},${textLit(p.papel)}) ON CONFLICT DO NOTHING RETURNING nome;`)
+   requireOk(r!=='','Já existe um perfil com esse nome.')
+   return json({ok:true})
+  }
+  if(p.acao==='senha'){
+   requireOk(typeof p.senha==='string'&&p.senha.length>=8&&p.senha.length<=100)
+   const r=await sql(`UPDATE operador SET segredo=${textLit(hash(p.senha))} WHERE nome=${textLit(alvo)} RETURNING nome;`)
+   requireOk(r!=='','Perfil inexistente.')
+   return json({ok:true})
+  }
+  if(p.acao==='desativar'){
+   requireOk(alvo!==user.nome,'Não desative o próprio perfil.')
+   const r=await sql(`UPDATE operador SET ativo=false WHERE nome=${textLit(alvo)} RETURNING nome;`)
+   requireOk(r!=='','Perfil inexistente.')
+   return json({ok:true})
+  }
+  const r=await sql(`UPDATE operador SET ativo=true WHERE nome=${textLit(alvo)} RETURNING nome;`)
+  requireOk(r!=='','Perfil inexistente.')
+  return json({ok:true})
+ }
  if(path==='/salvar'){validate(p);return json(JSON.parse(await sql(`SELECT aplicar(${textLit(user.nome)},${lit(p)});`)))}
  return json({},404)
  }catch(e:any){
