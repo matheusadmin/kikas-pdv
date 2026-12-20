@@ -79,3 +79,16 @@ TPM/CNG dificulta fortemente a cópia comum para outro computador, pois a chave 
 - Cloudflare: nenhum Worker/D1 criado ou publicado por esta etapa.
 - Instalador distribuído: inalterado.
 - Licença por equipamento: ainda não implementada nem aprovada para produção.
+
+## Andamento técnico — 20/12/2026
+
+A primeira rodada de endurecimento foi iniciada nesta branch:
+
+- Worker alterado para aceitar prova de dispositivo ECDSA P-256 (JWK EC com coordenadas `x` e `y`); Ed25519 permanece exclusivo para assinatura da licença pelo emissor.
+- Migração aditiva `0002_license_nonces.sql` criada para guardar hashes de nonces com chave primária única.
+- Ativação e renovação agora preparam/assinam a licença antes das mutações D1 e tentam consumir o nonce na mesma operação em lote.
+- Validade comercial é revalidada nas instruções de atualização D1, além da leitura inicial.
+- Testes SQLite cobrem unicidade/restrição do nonce, instalação única e integridade referencial.
+- O primeiro CI confirmou a sintaxe JavaScript do Worker, mas encontrou um erro no próprio teste de fixture do nonce (parâmetro SQL não fornecido). O teste foi corrigido e uma nova execução está em andamento.
+
+**Ainda não aprovado:** o CI após a correção precisa concluir; não há teste do Worker no runtime real do Cloudflare/D1, nem prova de concorrência remota. A integração CNG/TPM, a verificação local da licença e o gate no launcher ainda não foram implementados. Nenhuma licença real foi emitida.
