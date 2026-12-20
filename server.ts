@@ -58,7 +58,7 @@ const server=createServer(async(req,res)=>{
   if(path==='/tela'){process.emit('kikas-tela' as any);return json({ok:true})}
   if(path==='/mostrar'){process.emit('kikas-mostrar' as any);return json({ok:true})}
   if(path==='/janela-pronta'){
-   process.emit('kikas-modo' as any,!!user&&user.exp>Date.now())
+   ;(process.emit as unknown as (eventName:string,...args:unknown[])=>boolean)('kikas-modo',!!user&&user.exp>Date.now())
    janelaPronta=true
    return json({ok:true})
   }
