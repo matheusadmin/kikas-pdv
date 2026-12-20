@@ -118,8 +118,9 @@ Test-Janela
 $senha=[guid]::NewGuid().ToString()
 $senhaDono=[guid]::NewGuid().ToString()
 Invoke-KikasTeste 'configurar' @{a=$senha;b=$senhaDono}
-Invoke-KikasTeste 'entrar' @{nome='Matheus';senha=$senha}
+Invoke-KikasTeste 'entrar' @{nome='Proprietária';senha=$senhaDono}
 if((Invoke-KikasTeste 'versao' @{}).fase -notin @('consultando','cli','indisponivel','atual')){throw 'Canal inesperado no piloto sem credenciais'}
+Invoke-KikasTeste 'entrar' @{nome='Matheus';senha=$senha}
 if((Invoke-KikasTeste 'estado' @{}).catalogo.Count -ne 7){throw 'Catálogo incorreto'}
 Invoke-KikasTeste 'janela-pronta' @{}
 Assert-KikasWindow $true
