@@ -36,10 +36,13 @@ Section
   nsExec::Exec '"$EXEDIR\node.exe" "$EXEDIR\desktop.mjs" abrir'
   Pop $0
   StrCmp $0 0 fim
-  StrCmp $0 25 0 erro
+  StrCmp $0 25 webview
+  StrCmp $0 26 ocupado
+  Goto erro
+  webview:
   MessageBox MB_ICONSTOP "A janela não abriu. Verifique se o Microsoft Edge WebView2 Runtime x64 está instalado e tente novamente."
   Goto fim
-  StrCmp $0 26 0 erro
+  ocupado:
   MessageBox MB_ICONSTOP "Não foi possível confirmar a instância única do Kikas. Feche o Kikas já aberto ou reinicie o computador e tente novamente. Nenhum segundo caixa foi iniciado."
   Goto fim
   erro:
