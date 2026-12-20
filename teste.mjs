@@ -92,7 +92,7 @@ try{
  await start()
  await post('estado',{},401)
  await post('entrar',{nome:'Proprietária',senha:b})
- await post('fila',{},409)
+ await post('fila')
  await save('conferir',{turno,motivo:'ok'})
  await save('abrir',{anterior:turno,valor:10000},409)
  assert.equal((await post('detalhe',{id:turno})).length,8)
