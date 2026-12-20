@@ -72,7 +72,7 @@ class ActivationSchemaTests(unittest.TestCase):
     def test_nonce_purpose_is_restricted(self):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute(
-                "INSERT INTO license_nonces (nonce_hash, purpose, installation_id, created_at) VALUES (?, 'other', 'pc-1', 'now')"
+                "INSERT INTO license_nonces (nonce_hash, purpose, installation_id, created_at) VALUES ('nonce-hash-invalid', 'other', 'pc-1', 'now')"
             )
 
 
