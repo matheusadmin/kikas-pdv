@@ -170,6 +170,7 @@ async function activate(request, env) {
   }
 
   const issuedAt = new Date().toISOString();
+  const offlineExpiresAt = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString();
   const licensePayload = {
     format: 1,
     issuer: "kikas-pdv",
@@ -177,7 +178,8 @@ async function activate(request, env) {
     installationId,
     deviceKeyFingerprint: fingerprint,
     issuedAt,
-    expiresAt: license.expires_at || null,
+    offlineExpiresAt,
+    licenseExpiresAt: license.expires_at || null,
   };
 
   const signedLicense = await signLicense(licensePayload, issuerKey);
@@ -185,6 +187,7 @@ async function activate(request, env) {
   return json({ license: signedLicense, payload: licensePayload });
 }
 
+${renewal}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -194,6 +197,13 @@ export default {
     if (request.method === "POST" && url.pathname === "/v1/activate") {
       try {
         return await activate(request, env);
+      } catch {
+        return json({ error: "INTERNAL_ERROR" }, 500);
+      }
+    }
+    if (request.method === "POST" && url.pathname === "/v1/renew") {
+      try {
+        return await renew(request, env);
       } catch {
         return json({ error: "INTERNAL_ERROR" }, 500);
       }
