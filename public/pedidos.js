@@ -6,8 +6,8 @@ function retomar(){
  draft=structuredClone(slot()?.dados||vazio());dirty=false;agenda=[]
 }
 const labelPedido=d=>esc(d.canal)+(d.mesa?' · Mesa '+esc(d.mesa):'')+(d.nome?' · '+esc(d.nome):'')
-const inputK=(k,label)=>'<label>'+label+'<input maxlength="160" name="'+k+'" value="'+attr(draft[k])+'"></label>'
-const selectK=(k,label,options)=>'<label>'+label+'<select name="'+k+'">'+options.map(([v,n])=>'<option value="'+attr(v)+'" '+(draft[k]===v?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>'
+const inputK=(k,label)=>'<label>'+esc(label)+'<input maxlength="160" name="'+attr(k)+'" value="'+attr(draft[k])+'"></label>'
+const selectK=(k,label,options)=>'<label>'+esc(label)+'<select name="'+attr(k)+'">'+options.map(([v,n])=>'<option value="'+attr(v)+'" '+(draft[k]===v?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>'
 const tituloAtendimento=i=>i===3?'Balcão rápido':'Atendimento '+i
 function resumoAtendimento(d){
  const n=d.itens.reduce((s,x)=>s+x.q,0)
