@@ -15,7 +15,7 @@
 5. Se a porta estiver ocupada por outro processo que não fale o protocolo Kikas, a inicialização falha de forma conservadora; não inicia uma segunda cópia.
 6. O módulo foi incluído na lista de arquivos empacotados pelo teste do instalador.
 7. Adicionado `teste-instancia.mjs` para cobrir instância existente, comando de foco, corrida entre duas inicializações e liberação após encerramento.
-8. O teste foi incluído em `npm test` e na validação do Windows. O workflow foi configurado para executar a validação em pull requests para `main` e em branches `release/**`.
+8. O teste foi incluído em `npm test` e na validação do Windows. O workflow da linha 0.2.5 foi configurado para executar a validação Windows em pushes na branch `melhoria/canal-direto` e na branch isolada `fix/0.2.5-instancia-unica`, quando os arquivos do launcher, mutex, testes, janela ou configuração mudam.
 
 ## Verificação já executada
 
