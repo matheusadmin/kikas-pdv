@@ -33,13 +33,13 @@ async function stop(){
  }catch(error){
   const pidFile=join(dir,'base','postmaster.pid')
   if(existsSync(pidFile)){
-   const linhas=readFileSync(pidFile,'utf8').split(/\\r?\\n/)
+   const linhas=readFileSync(pidFile,'utf8').split(/\r?\n/)
    console.error('DIAGNÓSTICO PostgreSQL: postmaster.pid',JSON.stringify({
     pid:linhas[0],diretorio:linhas[1],inicio:linhas[2],porta:linhas[3],estado:linhas[7]
    }))
   }
   const log=join(dir,'servidor.log')
-  if(existsSync(log))console.error('DIAGNÓSTICO PostgreSQL servidor.log\\n'+readFileSync(log,'utf8').split(/\\r?\\n/).slice(-60).join('\\n'))
+  if(existsSync(log))console.error('DIAGNÓSTICO PostgreSQL servidor.log\n'+readFileSync(log,'utf8').split(/\r?\n/).slice(-60).join('\n'))
   throw error
  }
 }
