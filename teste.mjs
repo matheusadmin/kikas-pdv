@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {mkdtempSync,rmSync,readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {once} from 'node:events'
@@ -28,7 +28,20 @@ async function start(){
 }
 async function stop(){
  if(child?.exitCode===null){const end=once(child,'exit');child.kill();await end}
- await run('pg_ctl',['-D',join(dir,'base'),'-m','fast','-w','stop'])
+ try{
+  await run('pg_ctl',['-D',join(dir,'base'),'-m','fast','-w','stop'])
+ }catch(error){
+  const pidFile=join(dir,'base','postmaster.pid')
+  if(existsSync(pidFile)){
+   const linhas=readFileSync(pidFile,'utf8').split(/\\r?\\n/)
+   console.error('DIAGNÓSTICO PostgreSQL: postmaster.pid',JSON.stringify({
+    pid:linhas[0],diretorio:linhas[1],inicio:linhas[2],porta:linhas[3],estado:linhas[7]
+   }))
+  }
+  const log=join(dir,'servidor.log')
+  if(existsSync(log))console.error('DIAGNÓSTICO PostgreSQL servidor.log\\n'+readFileSync(log,'utf8').split(/\\r?\\n/).slice(-60).join('\\n'))
+  throw error
+ }
 }
 const save=(acao,p,status)=>post('salvar',{acao,chave:crypto.randomUUID(),motivo:'',...p},status)
 try{
