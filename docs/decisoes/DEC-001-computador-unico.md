@@ -23,7 +23,9 @@ O Kikas PDV poderá operar em apenas um computador autorizado por instalação. 
 
 Uma autorização totalmente offline não consegue impedir de forma absoluta que alguém copie toda a instalação e seus dados para outro computador. Para impor exclusividade real entre equipamentos, é necessário um serviço de ativação/heartbeat online ou uma transferência administrativa controlada com credencial assinada. Como a operação deve funcionar offline, a primeira ativação pode exigir internet e a autorização assinada deve ser armazenada localmente. Sem conectividade, não será possível detectar que a mesma autorização foi clonada para outro equipamento.
 
-Política offline aprovada: licença assinada válida por 180 dias, com renovação pela internet; sem conexão, o Kikas funciona até o vencimento. Após vencer, não inicia novo turno, preserva dados e não interrompe turno já iniciado.\n\nA implementação não deve alegar proteção inviolável baseada apenas em MAC address, hostname, serial de disco ou fingerprint simples. Identificadores de hardware podem mudar e podem ser falsificados. Usar combinação estável de sinais, armazenamento protegido pelo sistema operacional e assinatura criptográfica; documentar limites e fluxo de recuperação.
+Política offline aprovada: licença assinada válida por 180 dias, com renovação pela internet; sem conexão, o Kikas funciona até o vencimento. Após vencer, não inicia novo turno, preserva dados e não interrompe turno já iniciado.
+
+A implementação não deve alegar proteção inviolável baseada apenas em MAC address, hostname, serial de disco ou fingerprint simples. Identificadores de hardware podem mudar e podem ser falsificados. Usar combinação estável de sinais, armazenamento protegido pelo sistema operacional e assinatura criptográfica; documentar limites e fluxo de recuperação.
 
 ## Atualizador — requisitos de segurança
 
