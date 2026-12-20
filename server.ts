@@ -1,5 +1,5 @@
 import {createServer} from 'node:http'
-import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto'
+import {randomBytes,scryptSync} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {db,sql,lit,run,root} from './db.ts'
 const port=Number(process.env.KIKAS_PORT||47103),host='127.0.0.1:'+port
@@ -74,11 +74,11 @@ const server=createServer(async(req,res)=>{
  requireOk(failures.length<8,'Aguarde um minuto antes de tentar novamente.')
  requireOk(typeof p.nome==='string'&&p.nome.length>0&&p.nome.length<=40&&typeof p.senha==='string'&&p.senha.length<=100)
  failures.push(Date.now())
- const linha=await sql(`SELECT segredo||'|'||papel FROM operador WHERE nome=${textLit(p.nome)} AND ativo;`)
- requireOk(linha!=='','Perfil ou senha incorreta.')
- const [original,papel]=linha.split('|')
- const check=hash(p.senha,original.split(':')[0])
- requireOk(original.length===check.length&&timingSafeEqual(Buffer.from(original),Buffer.from(check)),'Perfil ou senha incorreta.')
+ const salt=await sql(`SELECT kikas_salt(${textLit(p.nome)});`)
+ requireOk(/^[0-9a-f]{32}$/.test(salt),'Perfil ou senha incorreta.')
+ const check=hash(p.senha,salt)
+ const papel=await sql(`SELECT kikas_validar(${textLit(p.nome)},${textLit(check)});`)
+ requireOk(papel==='caixa'||papel==='dono','Perfil ou senha incorreta.')
  failures=[];sessions.delete(sid)
  const token=randomBytes(32).toString('hex')
  sessions.set(token,{nome:p.nome,papel,exp:Date.now()+1800000});res.setHeader('Set-Cookie','kikas='+token+'; HttpOnly; SameSite=Strict; Path=/')
