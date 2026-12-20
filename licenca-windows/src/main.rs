@@ -27,6 +27,7 @@ mod cng {
         ) -> Status;
         fn NCryptOpenKey(provider: Handle, key: *mut Handle, name: *const u16, legacy_spec: u32, flags: u32) -> Status;
         fn NCryptSetProperty(object: Handle, property: *const u16, input: *const u8, input_len: u32, flags: u32) -> Status;
+        fn NCryptGetProperty(object: Handle, property: *const u16, output: *mut u8, output_len: u32, result_len: *mut u32, flags: u32) -> Status;
         fn NCryptFinalizeKey(key: Handle, flags: u32) -> Status;
         fn NCryptExportKey(
             key: Handle, export_key: Handle, blob_type: *const u16, parameters: *const c_void,
@@ -106,6 +107,21 @@ mod cng {
         } else {
             unsafe { NCryptFreeObject(provider); }
             return Err(format!("Criar chave TPM falhou (NTSTATUS 0x{:08X})", create_status as u32));
+        }
+
+        let policy_name = wide(NCRYPT_EXPORT_POLICY_PROPERTY);
+        let mut policy = u32::MAX;
+        let mut policy_len = 0u32;
+        let policy_status = unsafe {
+            NCryptGetProperty(key, policy_name.as_ptr(), &mut policy as *mut u32 as *mut u8, 4, &mut policy_len, 0)
+        };
+        if let Err(error) = check(policy_status, "Verificar política de exportação da chave") {
+            unsafe { NCryptFreeObject(key); NCryptFreeObject(provider); }
+            return Err(error);
+        }
+        if policy_len != 4 || policy != 0 {
+            unsafe { NCryptFreeObject(key); NCryptFreeObject(provider); }
+            return Err("A chave TPM existente permite exportação; recusando uso".into());
         }
 
         Ok((provider, key))
