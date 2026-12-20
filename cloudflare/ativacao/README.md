@@ -13,7 +13,7 @@ Este diretório contém o protótipo inicial de Worker + D1. Não implantar ante
 ## Endpoint inicial
 
 - `GET /health`: verificação simples de disponibilidade.
-- `POST /v1/activate`: reserva uma licença para uma identidade pública de dispositivo e devolve uma licença Ed25519 assinada com validade offline de 180 dias.
+- `POST /v1/activate`: reserva uma licença para uma identidade pública de dispositivo e devolve uma licença assinada pelo emissor Ed25519 com validade offline de 180 dias.
 - `POST /v1/renew`: renova a janela offline por mais 180 dias para a mesma instalação ativa, exigindo prova ECDSA P-256 da chave privada vinculada ao computador.
 
 ## Política offline aprovada
