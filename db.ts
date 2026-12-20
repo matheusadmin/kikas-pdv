@@ -22,8 +22,10 @@ export function run(name:string,args:string[],input=''):Promise<string>{
 export async function sql(s:string):Promise<string>{
  if(process.env.KIKAS_INTERNO!=='1')return run('psql',['-X','-w','-qAt','-v','ON_ERROR_STOP=1'],s)
  const pg=(await import('pg')).default
+ const password=readFileSync(conf,'utf8').trim().split(':').at(-1)
+ if(!password)throw new Error('Credencial local do PostgreSQL inválida.')
  const client=new pg.Client({host:'127.0.0.1',port:Number(port),user:'kikas_local',database:'postgres',
-  password:readFileSync(conf,'utf8').trim().split(':').at(-1),ssl:false,connectionTimeoutMillis:5000})
+  password,ssl:false,connectionTimeoutMillis:5000})
  try{
   await client.connect()
   const result=await client.query({text:s,rowMode:'array'})
