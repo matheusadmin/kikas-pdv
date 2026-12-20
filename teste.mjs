@@ -36,6 +36,8 @@ try{
  const a=crypto.randomUUID(),b=crypto.randomUUID()
  await post('estado',{},401)
  await post('configurar',{a,b})
+ assert.equal(await sql(`SELECT bool_and(p.prosecdef AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN ('kikas_salt','kikas_validar');`),'t')
+ await post('entrar',{nome:'Matheus',senha:'senha-incorreta'},409)
  await post('entrar',{nome:'Matheus',senha:a})
  const {turno}=await save('abrir',{valor:10000,anterior:0})
  await save('abrir',{valor:0,anterior:0},409)
