@@ -153,8 +153,9 @@ async function activate(request, env) {
       `UPDATE licenses
        SET active_installation_id = ?, updated_at = ?
        WHERE id = ? AND status = 'active'
-         AND (active_installation_id IS NULL OR active_installation_id = ?)`,
-    ).bind(installationId, now, license.id, installationId),
+         AND (active_installation_id IS NULL OR active_installation_id = ?)
+         AND (expires_at IS NULL OR expires_at > ?)`,
+    ).bind(installationId, now, license.id, installationId, now),
     env.DB.prepare(
       `INSERT INTO installations
          (id, license_id, public_key_jwk, public_key_fingerprint, status, activated_at, last_seen_at)
@@ -295,8 +296,14 @@ async function renew(request, env) {
       env.DB.prepare(
         `UPDATE installations SET last_seen_at = ?
          WHERE id = ? AND license_id = ? AND status = 'active'
-           AND public_key_fingerprint = ?`,
-      ).bind(issuedAt, installationId, installation.license_id, fingerprint),
+           AND public_key_fingerprint = ?
+           AND EXISTS (
+             SELECT 1 FROM licenses
+             WHERE id = ? AND status = 'active' AND active_installation_id = ?
+               AND (expires_at IS NULL OR expires_at > ?)
+           )`,
+      ).bind(issuedAt, installationId, installation.license_id, fingerprint,
+        installation.license_id, installationId, issuedAt),
       env.DB.prepare(
         `INSERT INTO license_events
            (id, license_id, installation_id, event_type, actor_type, reason_code)
