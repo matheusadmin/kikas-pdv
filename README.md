@@ -1,4 +1,33 @@
-# Kikas • Caixa local 0.2.4
+# Kikas • Caixa local 0.3.0
+
+PDV para uma loja em um computador Windows. Uso comercial a partir da 0.3.0;
+as versões 0.2.x são piloto de treinamento.
+
+## Situação para uso real
+
+Pronto: caixa, sangria, reforço, fechamento com conferência por perfil,
+multiatendimento, pedidos por setor, cadastro de produto e de operador.
+
+Ainda não pronto para venda real: emissão fiscal (NFC-e/SAT), controle de
+estoque, impressão por setor, rede de garçons e conta acumulada por mesa.
+Ver docs/fiscal-nfce.md antes de prometer fiscal a cliente.
+
+## Licença e repositório
+
+Proprietário. Ver LICENCA.md. O repositório é público para auditoria; o código
+é a referência, o produto é o instalador assinado.
+
+## Backup
+
+Agende com Agendar.cmd. A cópia roda com o programa fechado, é verificada com
+pg_restore -l e rotacionada em 14 arquivos. Para cópia em outro dispositivo,
+defina KIKAS_COPIA_EXTERNA. Cópia no mesmo disco não é backup: teste a
+restauração uma vez por mês.
+
+## Versão e publicação
+
+Publicar = criar tag vX.Y.Z-piloto.N igual ao package.json e dar push nela.
+O workflow testa em Windows limpo, assina e publica a pré-versão.
 
 Piloto para treinamento em um computador. Use somente dados e senhas fictícios. Não use em vendas reais. Sem emissão fiscal, integração com máquinas, impressora de cozinha, rede de garçons ou estoque. Preços simulados. Sem IA ou SaaS.
 
