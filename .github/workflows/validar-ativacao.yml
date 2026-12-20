@@ -1,0 +1,31 @@
+name: Validar ativação Cloudflare
+
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "cloudflare/ativacao/**"
+      - ".github/workflows/validar-ativacao.yml"
+  pull_request:
+    paths:
+      - "cloudflare/ativacao/**"
+      - ".github/workflows/validar-ativacao.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verificar sintaxe do Worker
+        run: node --check cloudflare/ativacao/src/index.js
+      - name: Testar restrições e migração D1 em SQLite
+        run: python cloudflare/ativacao/testes/validar_migracao.py
