@@ -116,7 +116,8 @@ $segunda=Start-Process "$piloto\app-0.2.4\Kikas.exe" -PassThru
 if(!$segunda.WaitForExit(15000)){throw 'Segunda instância não encerrou'}
 Test-Janela
 $senha=[guid]::NewGuid().ToString()
-Invoke-KikasTeste 'configurar' @{a=$senha;b=[guid]::NewGuid().ToString()}
+$senhaDono=[guid]::NewGuid().ToString()
+Invoke-KikasTeste 'configurar' @{a=$senha;b=$senhaDono}
 Invoke-KikasTeste 'entrar' @{nome='Matheus';senha=$senha}
 if((Invoke-KikasTeste 'versao' @{}).fase -notin @('consultando','cli','indisponivel','atual')){throw 'Canal inesperado no piloto sem credenciais'}
 if((Invoke-KikasTeste 'estado' @{}).catalogo.Count -ne 7){throw 'Catálogo incorreto'}
@@ -130,6 +131,8 @@ Invoke-KikasTeste 'janela-pronta' @{}
 Assert-KikasWindow $true
 $ociosa=[System.Net.Sockets.TcpClient]::new('127.0.0.1',47103)
 try {
+    Invoke-KikasTeste 'sair' @{}
+    Invoke-KikasTeste 'entrar' @{nome='Proprietária';senha=$senhaDono}
     Invoke-KikasTeste 'encerrar' @{}
     if(!$launcher.WaitForExit(30000)){
         Get-Process 'kikas*','node','postgres' -ErrorAction SilentlyContinue | Select-Object Name,Id,MainWindowTitle | Out-Host
