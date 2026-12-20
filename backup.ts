@@ -20,6 +20,6 @@ const antigas=readdirSync(pasta).filter(n=>n.endsWith('.dump')).sort()
 for(const nome of antigas.slice(0,Math.max(0,antigas.length-manter)))unlinkSync(join(pasta,nome))
 
 if(externo){
- copyFileSync(destino,join(externo,\${process.pid}-\`+destino.split(/[\\/]/).pop()!))
+ copyFileSync(destino,join(externo,process.pid+'-'+destino.split(/[\\/]/).pop()!))
 }
 console.log('Cópia criada, verificada e rotacionada.',destino,'| mantidas:',Math.min(antigas.length,manter),'| externo:',externo?'sim':'não')
