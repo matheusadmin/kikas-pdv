@@ -2,8 +2,8 @@ name: Kikas • Janela Windows
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['.github/workflows/validar-windows.yml', 'windows/validar.ps1', 'janela/**']
+    branches: [main, 'release/**']
+    paths: ['.github/workflows/validar-windows.yml', 'windows/validar.ps1', 'janela/**', 'desktop.mjs', 'instancia.mjs', 'teste-instancia.mjs', 'package.json']
 permissions:
   contents: read
 jobs:
