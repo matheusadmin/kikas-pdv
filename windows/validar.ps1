@@ -20,12 +20,13 @@ npm.cmd ci --ignore-scripts --no-audit --no-fund
 & $node teste-assinatura.mjs
 & $node teste-canal.mjs
 & $node teste-desktop.mjs
+& $node teste-instancia.mjs
 if ($env:GITHUB_ACTIONS -ne 'true') { return }
 if (Test-Path "$env:LOCALAPPDATA\KikasPiloto") { throw 'Necessária máquina descartável limpa' }
 $stage = Join-Path $base 'stage'
 New-Item -ItemType Directory -Path $stage | Out-Null
 Copy-Item -Recurse -Path "$base\pgsql", 'public', 'node_modules' -Destination $stage
-Copy-Item -Path $node, '*.ts', 'atualizar.mjs', 'canal.mjs', 'manutencao.mjs', 'desktop.mjs', 'schema.sql', 'package.json', 'README.md' -Destination $stage
+Copy-Item -Path $node, '*.ts', 'atualizar.mjs', 'canal.mjs', 'manutencao.mjs', 'desktop.mjs', 'instancia.mjs', 'schema.sql', 'package.json', 'README.md' -Destination $stage
 Copy-Item -Path 'janela\target\debug\kikas-janela.exe', 'windows\LICENCA-PostgreSQL.txt' -Destination $stage
 $lic = Join-Path $base 'licencas'
 New-Item -ItemType Directory -Path $lic | Out-Null
