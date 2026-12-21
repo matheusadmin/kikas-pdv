@@ -4,6 +4,7 @@ import {mkdtempSync,rmSync,readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {once} from 'node:events'
+import {connect} from 'node:net'
 import {setTimeout as wait} from 'node:timers/promises'
 const dir=mkdtempSync(join(tmpdir(),'kikas-'))
 Object.assign(process.env,{KIKAS_HOME:dir,KIKAS_PGPORT:'55474',KIKAS_PORT:'47104'})
@@ -26,12 +27,32 @@ async function start(){
  }
  throw Error('Inicialização demorada')
 }
+async function portaPostgresAtiva(){
+ return new Promise(resolve=>{
+  const socket=connect({host:'127.0.0.1',port:55474})
+  let terminou=false
+  const concluir=ativo=>{if(terminou)return;terminou=true;socket.destroy();resolve(ativo)}
+  socket.setTimeout(1000)
+  socket.once('connect',()=>concluir(true))
+  socket.once('error',()=>concluir(false))
+  socket.once('timeout',()=>concluir(false))
+ })
+}
 async function stop(){
  if(child?.exitCode===null){const end=once(child,'exit');child.kill();await end}
+ const base=join(dir,'base')
+ if(!existsSync(base)){
+  if(await portaPostgresAtiva())throw Error('PostgreSQL ainda responde na porta 55474, mas o diretório temporário do banco desapareceu; limpeza cancelada.')
+  return
+ }
  try{
-  await run('pg_ctl',['-D',join(dir,'base'),'-m','fast','-w','stop'])
+  const ativo=await run('pg_ctl',['status','-D',base]).then(()=>true,error=>{
+   if(error.status===3)return false
+   throw error
+  })
+  if(ativo)await run('pg_ctl',['-D',base,'-m','fast','-w','stop'])
  }catch(error){
-  const pidFile=join(dir,'base','postmaster.pid')
+  const pidFile=join(base,'postmaster.pid')
   if(existsSync(pidFile)){
    const linhas=readFileSync(pidFile,'utf8').split(/\r?\n/)
    console.error('DIAGNÓSTICO PostgreSQL: postmaster.pid',JSON.stringify({
@@ -42,6 +63,7 @@ async function stop(){
   if(existsSync(log))console.error('DIAGNÓSTICO PostgreSQL servidor.log\n'+readFileSync(log,'utf8').split(/\r?\n/).slice(-60).join('\n'))
   throw error
  }
+ if(await portaPostgresAtiva())throw Error('PostgreSQL continua respondendo na porta 55474 após pg_ctl stop; diretório temporário não será removido.')
 }
 const save=(acao,p,status)=>post('salvar',{acao,chave:crypto.randomUUID(),motivo:'',...p},status)
 try{
