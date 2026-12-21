@@ -20,12 +20,25 @@ async function post(path,p={},expected=200){
 }
 async function start(){
  child=spawn(process.execPath,['server.ts'],{stdio:['ignore','pipe','inherit']})
- for(let i=0;i<300;i++){
-  if(child.exitCode!==null)throw Error('Falha ao iniciar')
-  if(child.stdout.readableLength)return
+ const limite=Date.now()+30000
+ let ultimoErro
+ while(Date.now()<limite){
+  if(child.exitCode!==null)throw Error('Servidor encerrou durante a inicialização (código '+child.exitCode+').')
+  try{
+   const resposta=await fetch(origin+'/estado',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{}',signal:AbortSignal.timeout(1500)})
+   if(resposta.status===401)return
+   if(resposta.status!==503){
+    const detalhe=await resposta.text().catch(()=>'')
+    throw Error('Resposta inesperada durante a inicialização: HTTP '+resposta.status+' '+detalhe)
+   }
+   ultimoErro='Servidor ainda inicializando (HTTP 503).'
+  }catch(error){
+   if(error instanceof Error&&error.message.startsWith('Resposta inesperada'))throw error
+   ultimoErro=error instanceof Error?error.message:String(error)
+  }
   await wait(100)
  }
- throw Error('Inicialização demorada')
+ throw Error('Tempo esgotado aguardando o servidor ficar pronto: '+(ultimoErro||'sem resposta HTTP')+'.')
 }
 async function portaPostgresAtiva(){
  return new Promise(resolve=>{
