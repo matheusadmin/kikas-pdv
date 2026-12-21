@@ -146,5 +146,5 @@ try{
  console.log('OK • quatro canais, endereços, preparos, perfis, turno, concorrência, movimentos, divergência, reinício e restauração')
 }finally{
  await stop()
- rmSync(dir,{recursive:true,force:true})
+ rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:500})
 }
