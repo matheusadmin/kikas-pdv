@@ -7,7 +7,7 @@ import {once} from 'node:events'
 import {connect} from 'node:net'
 import {setTimeout as wait} from 'node:timers/promises'
 const dir=mkdtempSync(join(tmpdir(),'kikas-'))
-Object.assign(process.env,{KIKAS_HOME:dir,KIKAS_PGPORT:'55474',KIKAS_PORT:'47104'})
+Object.assign(process.env,{KIKAS_HOME:dir,KIKAS_PGPORT:'55474',KIKAS_PORT:'47104',KIKAS_INTERNO:'1'})
 const {run,sql}=await import('./db.ts')
 const origin='http://127.0.0.1:47104'
 let cookie='',child
@@ -155,7 +155,7 @@ try{
  await run('createdb',['-w','copia'])
  await run('pg_restore',['-w','-e','-d','copia',file])
  const check='select row_to_json(r) from resumo r;'
- assert.equal(await run('psql',['-X','-w','-qAt','-d','copia'],check),await sql(check))
+ assert.equal(await sql(check,'copia'),await sql(check))
  console.log('OK • quatro canais, endereços, preparos, perfis, turno, concorrência, movimentos, divergência, reinício e restauração')
 }finally{
  await stop()
