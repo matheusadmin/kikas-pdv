@@ -8,7 +8,6 @@
 
 ## Classificação geral
 
-<text></text>
 **PILOTO TÉCNICO — NÃO APROVADO PARA USO COMERCIAL OU DISTRIBUIÇÃO.**
 
 A documentação foi revisada com base nos arquivos da branch e no resultado do workflow associado ao commit-base. Esta é uma revisão documental e estática; não executou o aplicativo, não modificou banco e não substitui os testes funcionais.
