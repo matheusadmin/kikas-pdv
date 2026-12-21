@@ -18,7 +18,7 @@ function Expand-PostgresClientTools {
     $url = "https://get.enterprisedb.com/postgresql/postgresql-$versao-windows-x64-binaries.zip"
     Invoke-WebRequest -Uri "$url.sha256" -OutFile "$arquivo.sha256"
     $checksum = [IO.File]::ReadAllText("$arquivo.sha256")
-    $match = [regex]::Match($checksum, '(?i)\\b[0-9a-f]{64}\\b')
+    $match = [regex]::Match($checksum, '(?i)\b[0-9a-f]{64}\b')
     if (!$match.Success) { throw 'Checksum oficial PostgreSQL 17 não encontrado' }
     Invoke-WebRequest -Uri $url -OutFile $arquivo
     if ((Get-FileHash -LiteralPath $arquivo -Algorithm SHA256).Hash -ne $match.Value.ToUpperInvariant()) {
@@ -26,15 +26,15 @@ function Expand-PostgresClientTools {
     }
     tar.exe -xf $arquivo -C $base 'pgsql/bin' 'pgsql/lib'
     foreach ($nome in 'pg_dump.exe','pg_restore.exe','createdb.exe','psql.exe') {
-        if (!(Test-Path (Join-Path $base "pgsql\\bin\\$nome"))) { throw "Ferramenta PostgreSQL ausente: $nome" }
+        if (!(Test-Path (Join-Path $base "pgsql\bin\$nome"))) { throw "Ferramenta PostgreSQL ausente: $nome" }
     }
-    $assinaturas = @(Get-ChildItem (Join-Path $base 'pgsql\\bin') -File | Where-Object { $_.Extension -in '.exe','.dll' } | Get-AuthenticodeSignature)
+    $assinaturas = @(Get-ChildItem (Join-Path $base 'pgsql\bin') -File | Where-Object { $_.Extension -in '.exe','.dll' } | Get-AuthenticodeSignature)
     if (!$assinaturas.Count -or @($assinaturas | Where-Object { $_.Status -ne 'Valid' -or $_.SignerCertificate.Subject -notmatch 'CN=EnterpriseDB Corporation,' }).Count) {
         throw 'Assinatura Authenticode inválida nos binários PostgreSQL'
     }
-    $versaoObtida = (& (Join-Path $base 'pgsql\\bin\\pg_dump.exe') --version | Out-String).Trim()
-    if ($versaoObtida -notmatch '^pg_dump \\(PostgreSQL\\) 17\\.12\\b') { throw "Versão inesperada do pg_dump: $versaoObtida" }
-    Write-Host "OK ferramentas PostgreSQL $versao: checksum oficial, assinatura EDB e versão conferidos"
+    $versaoObtida = (& (Join-Path $base 'pgsql\bin\pg_dump.exe') --version | Out-String).Trim()
+    if ($versaoObtida -notmatch '^pg_dump \(PostgreSQL\) 17\.12\b') { throw "Versão inesperada do pg_dump: $versaoObtida" }
+    Write-Host "OK ferramentas PostgreSQL ${versao}: checksum oficial, assinatura EDB e versão conferidos"
 }
 Expand-PostgresClientTools
 $env:KIKAS_TRACE = '1'
