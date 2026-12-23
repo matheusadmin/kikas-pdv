@@ -17,6 +17,9 @@ permissions:
 
 jobs:
   validar:
+    # Este PR pode alterar apenas o workflow antes de o Worker e os testes
+    # de ativação existirem nesta linha. Nesse caso, não há código a validar.
+    if: ${{ hashFiles('cloudflare/ativacao/src/index.js') != '' && hashFiles('cloudflare/ativacao/testes/validar_migracao.py') != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
