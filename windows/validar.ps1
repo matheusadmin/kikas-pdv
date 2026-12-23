@@ -20,12 +20,13 @@ npm.cmd ci --ignore-scripts --no-audit --no-fund
 & $node teste-assinatura.mjs
 & $node teste-canal.mjs
 & $node teste-desktop.mjs
+& $node teste-instancia.mjs
 if ($env:GITHUB_ACTIONS -ne 'true') { return }
 if (Test-Path "$env:LOCALAPPDATA\KikasPiloto") { throw 'Necessária máquina descartável limpa' }
 $stage = Join-Path $base 'stage'
 New-Item -ItemType Directory -Path $stage | Out-Null
 Copy-Item -Recurse -Path "$base\pgsql", 'public', 'node_modules' -Destination $stage
-Copy-Item -Path $node, '*.ts', 'atualizar.mjs', 'canal.mjs', 'manutencao.mjs', 'desktop.mjs', 'schema.sql', 'package.json', 'README.md' -Destination $stage
+Copy-Item -Path $node, '*.ts', 'atualizar.mjs', 'canal.mjs', 'manutencao.mjs', 'desktop.mjs', 'instancia.mjs', 'schema.sql', 'package.json', 'README.md' -Destination $stage
 Copy-Item -Path 'janela\target\debug\kikas-janela.exe', 'windows\LICENCA-PostgreSQL.txt' -Destination $stage
 $lic = Join-Path $base 'licencas'
 New-Item -ItemType Directory -Path $lic | Out-Null
@@ -112,8 +113,11 @@ function Assert-KikasWindow([bool]$painel) {
     throw "Janela fora do tamanho esperado, painel=$painel client=$($r.right)x$($r.bottom)"
 }
 Assert-KikasWindow $false
+$janelaOriginal=(Get-Process -Name 'kikas-janela').Id
 $segunda=Start-Process "$piloto\app-0.2.5\Kikas.exe" -PassThru
 if(!$segunda.WaitForExit(15000)){throw 'Segunda instância não encerrou'}
+$janelasDepois=@(Get-Process -Name 'kikas-janela' -ErrorAction SilentlyContinue)
+if($janelasDepois.Count -ne 1 -or $janelasDepois[0].Id -ne $janelaOriginal){throw 'A segunda abertura iniciou outra janela ou substituiu a instância original'}
 Test-Janela
 $senha=[guid]::NewGuid().ToString()
 Invoke-KikasTeste 'configurar' @{a=$senha;b=[guid]::NewGuid().ToString()}

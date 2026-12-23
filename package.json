@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node server.ts",
-    "test": "node teste.mjs"
+    "test": "node teste.mjs && node teste-instancia.mjs"
   },
   "dependencies": {
     "pg": "8.16.3"
