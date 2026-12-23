@@ -44,8 +44,8 @@ $node = Join-Path $base 'runtime\node.exe'
 npm.cmd ci --ignore-scripts --no-audit --no-fund
 & $node teste-assinatura.mjs
 & $node teste-canal.mjs
-& $node teste.mjs
-if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes integrados de banco, caixa, pedidos e backup' }
+npm.cmd run verificar
+if ($LASTEXITCODE -ne 0) { throw 'Falha em npm run verificar (typecheck + teste.mjs)' }
 & $node teste-desktop.mjs
 if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes de instalação, atualização e recuperação' }
 if ($env:GITHUB_ACTIONS -ne 'true') { return }
