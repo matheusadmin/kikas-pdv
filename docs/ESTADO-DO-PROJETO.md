@@ -65,6 +65,18 @@ Os logs mostram a execução explícita de `npm run verificar`, com typecheck e 
 
 A execução #39 registrada abaixo é evidência histórica da falha anterior, não o estado atual dos testes automatizados. A CI #48 corrige essa lacuna no runner Windows, mas não substitui a validação física de máquina real nem comprova upgrade de uma instalação existente com dados do restaurante.
 
+## Verificação consolidada das PRs draft #1–#5 — 23/12/2026
+
+| PR | Execução | Resultado e limite |
+|---|---|---|
+| #1 | Windows #16 — [execução](https://github.com/matheusadmin/kikas-pdv/actions/runs/50617103399) | Build Tauri, instalação limpa e verificações do piloto: sucesso. |
+| #2 | Ativação #10 — [execução](https://github.com/matheusadmin/kikas-pdv/actions/runs/50617887726) | Sintaxe do Worker e testes de migração/restrições SQLite: sucesso. |
+| #3 | Ativação #23 — [execução](https://github.com/matheusadmin/kikas-pdv/actions/runs/51349349648) | Check sucesso; etapas específicas ignoradas porque os arquivos do Worker/testes não existem no commit. Não equivalem a testes aprovados. |
+| #4 | Ativação #21 — [execução](https://github.com/matheusadmin/kikas-pdv/actions/runs/50619909994) | Sintaxe do Worker e testes das migrações/restrições SQLite: sucesso. |
+| #5 | Windows #23 — [execução](https://github.com/matheusadmin/kikas-pdv/actions/runs/50620732573) | Build Tauri, compilação e teste de codificação do helper TPM/CNG, instalação limpa: sucesso. Não valida TPM físico. |
+
+Os jobs de validação listados terminaram. As cinco PRs continuam abertas em rascunho e não foram mescladas. As validações físicas de TPM/CNG e de uso no computador real continuam pendentes.
+
 ## Bloqueios principais
 
 1. Executar ensaio físico de instalação/uso no computador Windows real, sem dados de produção.
