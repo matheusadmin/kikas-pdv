@@ -71,9 +71,8 @@ A execução #39 registrada abaixo é evidência histórica da falha anterior, n
 2. Ensaiar atualização sobre instalação anterior e validar preservação de dados em cópia isolada.
 3. Completar a auditoria de privilégios do PostgreSQL: a aplicação ainda usa a identidade administrativa e há escritas diretas em produto e operador.
 4. Implementar migrações sequenciais e testadas para bases existentes.
-5. Validar backup, restauração e recuperação em cenário realista.
-6. Validar atualização sobre instalação anterior preservando dados.
-7. Validar política de licença de 180 dias offline e um computador autorizado.
+5. Repetir backup/restauração em cenário de instalação real e validar preservação de dados.
+6. Validar política de licença de 180 dias offline e um computador autorizado.
 8. Implementar e testar os módulos prioritários de estoque, insumos, revenda, fichas técnicas e catálogo.
 9. Definir e executar os critérios de aceite funcional da versão inicial.
 
@@ -81,8 +80,7 @@ A execução #39 registrada abaixo é evidência histórica da falha anterior, n
 
 - Não executou testes no computador local do usuário.
 - Não alterou banco nem dados reais.
-- Não publicou release, tag ou instalador oficial; o artefato gerado foi apenas de CI e temporário.
-- Não publicou release, tag ou atualização.
+- Não publicou release, tag, instalador oficial ou atualização; o artefato gerado foi apenas de CI e temporário.
 - Não alterou `main` nem `0.3.0`.
 - Não declarou aprovação de funcionalidade ou de versão.
 
