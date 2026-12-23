@@ -77,6 +77,13 @@ A execução #39 registrada abaixo é evidência histórica da falha anterior, n
 
 Os jobs de validação listados terminaram. As cinco PRs continuam abertas em rascunho e não foram mescladas. As validações físicas de TPM/CNG e de uso no computador real continuam pendentes.
 
+## Situação das PRs e integração
+
+- PRs #1, #2, #3 e #5 permanecem abertas em rascunho e o GitHub informa `mergeable=true` na última consulta.
+- PR #4 permanece aberta em rascunho e o GitHub informa `mergeable=false`. A causa exata não foi determinada nesta revisão; não foi tentada integração/rebase nem merge.
+- PR #7 contém este registro documental e o roadmap atualizado. Ela permanece draft, sem merge.
+- Nenhuma branch de produção, release ou instalador oficial foi alterada.
+
 ## Bloqueios principais
 
 1. Executar ensaio físico de instalação/uso no computador Windows real, sem dados de produção.
@@ -85,8 +92,8 @@ Os jobs de validação listados terminaram. As cinco PRs continuam abertas em ra
 4. Implementar migrações sequenciais e testadas para bases existentes.
 5. Repetir backup/restauração em cenário de instalação real e validar preservação de dados.
 6. Validar política de licença de 180 dias offline e um computador autorizado.
-8. Implementar e testar os módulos prioritários de estoque, insumos, revenda, fichas técnicas e catálogo.
-9. Definir e executar os critérios de aceite funcional da versão inicial.
+7. Implementar e testar os módulos prioritários de estoque, insumos, revenda, fichas técnicas e catálogo.
+8. Definir e executar os critérios de aceite funcional da versão inicial.
 
 ## O que esta revisão não fez
 
