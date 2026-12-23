@@ -17,19 +17,33 @@ permissions:
 
 jobs:
   validar:
-    # Este PR pode alterar apenas o workflow antes de o Worker e os testes
-    # de ativação existirem nesta linha. Nesse caso, não há código a validar.
-    if: ${{ hashFiles('cloudflare/ativacao/src/index.js') != '' && hashFiles('cloudflare/ativacao/testes/validar_migracao.py') != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # O workflow também pode ser alterado antes de o Worker chegar a esta linha.
+      # Detectar os arquivos após checkout evita falha MODULE_NOT_FOUND e mantém
+      # o job visível/concluído, sem declarar testes executados quando não existem.
+      - name: Verificar disponibilidade dos arquivos de ativação
+        id: ativacao
+        shell: bash
+        run: |
+          if [[ -f cloudflare/ativacao/src/index.js && -f cloudflare/ativacao/testes/validar_migracao.py ]]; then
+            echo "disponivel=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "disponivel=false" >> "$GITHUB_OUTPUT"
+            echo "Arquivos do Worker/testes ainda não existem neste commit; validação específica ignorada."
+          fi
       - uses: actions/setup-node@v4
+        if: steps.ativacao.outputs.disponivel == 'true'
         with:
           node-version: "24"
       - uses: actions/setup-python@v5
+        if: steps.ativacao.outputs.disponivel == 'true'
         with:
           python-version: "3.12"
       - name: Verificar sintaxe do Worker
+        if: steps.ativacao.outputs.disponivel == 'true'
         run: node --check cloudflare/ativacao/src/index.js
       - name: Testar migrações e restrições do esquema
+        if: steps.ativacao.outputs.disponivel == 'true'
         run: python cloudflare/ativacao/testes/validar_migracao.py
