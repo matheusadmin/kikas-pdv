@@ -6,7 +6,6 @@ Status possíveis: `pronta`, `em andamento`, `bloqueada`, `aguardando decisão d
 
 | ID | Tarefa | Faixa | Critério de pronto | Status | Origem |
 | --- | --- | --- | --- | --- | --- |
-| T-02 | Concluir a CI Windows dos PRs draft #1 a #5 e registrar o resultado de cada um | verde | Todos os checks dos PRs #1 a #5 concluídos e registrados, ou falha com causa identificada | bloqueada | PR #1 a #5; ESTADO |
 | T-03 | Validar a instância única em computador Windows real (segunda abertura foca a janela existente) | amarela | Teste físico registrado com evidência (passos, resultado e data) | bloqueada | PR #1 e #3; ESTADO |
 | T-04 | Testar a identidade CNG/TPM em equipamento Windows real com TPM 2.0 (provisionamento, assinatura e verificação) | amarela | Teste físico registrado com evidência, sem expor chave privada | bloqueada | PR #5; ESTADO |
 | T-05 | Incluir o utilitário `kikas-dispositivo.exe` no instalador/launcher e integrar o gate de licença offline de 180 dias | amarela | Instalador gerado sem publicar, `npm run verificar` verde e CI Windows verde | bloqueada | PR #5 |
@@ -19,6 +18,20 @@ Status possíveis: `pronta`, `em andamento`, `bloqueada`, `aguardando decisão d
 | T-12 | Decidir o destino das branches sem PR (`correcao/banco-seguranca`, `auditoria/estrutura-kikas-pdv`, `0.3.0`, `melhoria/canal-direto`) | vermelha | Decisão do Matheus registrada nesta fila | aguardando decisão do Matheus | ESTADO |
 
 ## Concluídas
+
+### T-02 — concluída em 23/12/2026
+
+Verificação dos checks atuais das cinco PRs draft (nenhuma foi mesclada):
+
+| PR | Workflow / execução | Resultado observado |
+|---|---|---|
+| #1 | Kikas • Janela Windows, [#16](https://github.com/matheusadmin/kikas-pdv/actions/runs/50617103399) | Sucesso: build Tauri, instalação limpa, assinatura efêmera e upload do artefato de CI. |
+| #2 | Validar ativação Cloudflare, [#10](https://github.com/matheusadmin/kikas-pdv/actions/runs/50617887726) | Sucesso: sintaxe do Worker e restrições/migração D1 em SQLite. |
+| #3 | Validar ativação Cloudflare, [#23](https://github.com/matheusadmin/kikas-pdv/actions/runs/51349349648) | Check concluído com sucesso; etapas de sintaxe/migração foram ignoradas porque os arquivos do Worker/testes não existem no commit. Causa registrada; não considerar esses testes executados. |
+| #4 | Validar ativação Cloudflare, [#21](https://github.com/matheusadmin/kikas-pdv/actions/runs/50619909994) | Sucesso: sintaxe do Worker e testes das migrações/restrições SQLite. |
+| #5 | Kikas • Janela Windows, [#23](https://github.com/matheusadmin/kikas-pdv/actions/runs/50620732573) | Sucesso: build Tauri, compilação e teste de codificação do helper TPM/CNG, instalação limpa. Não comprova TPM físico. |
+
+Os cinco workflows terminaram. Os jobs condicionais de treinamento/publicação foram ignorados quando aplicável; nenhum artefato foi publicado como release. PRs #1–#5 permanecem draft e sem merge. Validação física de TPM permanece na T-04; conflitos/integração e decisões de merge não foram autorizados.
 
 ### T-01 — concluída em 23/12/2026
 
