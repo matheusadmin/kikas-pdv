@@ -4,16 +4,20 @@ O roadmap prioriza a estabilidade necessária para proteger os dados e, em segui
 
 ## Etapa 0 — Estabilizar a base técnica
 
-- [ ] Diagnosticar a falha do teste de instalação limpa Windows no workflow #39.
-- [ ] Corrigir o encerramento e a limpeza do PostgreSQL nos testes.
-- [ ] Executar novamente a suíte integrada e registrar logs completos.
+- [x] Corrigir o bloqueio de instalação/validação automatizada identificado no ciclo anterior e repetir a CI Windows.
+- [x] Executar `npm run verificar` (typecheck + suíte integrada) no runner Windows e registrar a evidência na execução [#48](https://github.com/matheusadmin/kikas-pdv/actions/runs/51350592616).
+- [x] Executar os testes automatizados de assinatura, canal, desktop, PostgreSQL, movimentos, concorrência e backup/restauração cobertos pelo workflow #48.
 - [ ] Auditar autenticação, sessões, privilégios e SQL dinâmico.
 - [ ] Separar credenciais administrativas e operacionais sem quebrar instalações existentes.
 - [ ] Criar migrações sequenciais com histórico, checksum e estratégia de reversão/recuperação.
-- [ ] Testar backup e restauração em cópia isolada.
-- [ ] Testar atualização real sobre uma instalação anterior com dados preservados.
+- [ ] Repetir backup/restauração em instalação Windows real, com cópia isolada.
+- [ ] Testar atualização sobre instalação anterior com dados preservados em equipamento Windows real.
+- [ ] Executar ensaio físico da instância única no computador Windows de destino.
+- [ ] Validar CNG/TPM 2.0 em equipamento físico.
 
-**Saída:** base técnica repetível e segura para receber módulos de estoque.
+**Limites da evidência:** a CI #48 foi executada em runner Windows descartável. Ela não comprova uso no computador real do restaurante, upgrade de instalação existente com dados reais, TPM físico ou aprovação comercial.
+
+**Saída:** testes automatizados da base repetíveis; validações físicas e auditoria de segurança ainda necessárias.
 
 ## Etapa 1 — Contrato de dados do estoque
 
